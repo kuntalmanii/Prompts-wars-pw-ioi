@@ -3,6 +3,11 @@ import { GET as healthGET } from '@/app/api/health/route';
 import { POST as startPOST } from '@/app/api/session/start/route';
 import { POST as respondPOST } from '@/app/api/tutor/respond/route';
 import {
+  buildRequestFingerprint,
+  executeWithIdempotencyGuard,
+  resetIdempotencyStoreForTests,
+} from '@/server/idempotency';
+import {
   checkSlidingWindowRateLimit,
   extractClientIp,
   getRateLimiterSizeForTests,
@@ -24,6 +29,7 @@ describe('Next.js API Route Handlers & Production Hardening', () => {
 
   afterEach(() => {
     resetRateLimiterForTests();
+    resetIdempotencyStoreForTests();
     if (originalKey === undefined) {
       delete process.env.GEMINI_API_KEY;
     } else {
@@ -336,5 +342,159 @@ describe('Next.js API Route Handlers & Production Hardening', () => {
       headers: { 'x-forwarded-for': 'not-an-ip-injection!<script>' },
     });
     expect(extractClientIp(reqWithForgedIp)).toBe('local-client');
+  });
+
+  it('enforces Idempotency-Key deduplication, concurrent coalescing, payload conflict detection, and single-use token replay rejection', async () => {
+    delete process.env.GEMINI_API_KEY;
+    process.env.SESSION_SECRET = 'idempotency-guard-test-secret';
+
+    const startRes = await startPOST(
+      new Request('http://localhost/api/session/start', { method: 'POST' }),
+    );
+    const { token } = await startRes.json();
+
+    // 1. Rejects malformed Idempotency-Key header cleanly (400)
+    const badHeaderRes = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': 'short',
+        },
+        body: JSON.stringify({ token, message: 'low=0 high=8' }),
+      }),
+    );
+    expect(badHeaderRes.status).toBe(400);
+
+    // 2. Retrying same token + same Idempotency-Key + same payload returns cached response with X-Idempotent-Replay
+    const key1 = 'idem-turn-1-valid-key-0001';
+    const reqPayload = JSON.stringify({
+      token,
+      message: 'low = 0, high = 8, mid = 4 with value 23 so low = 5',
+    });
+
+    const firstRes = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': key1,
+        },
+        body: reqPayload,
+      }),
+    );
+    expect(firstRes.status).toBe(200);
+    expect(firstRes.headers.get('X-Idempotent-Replay')).toBeNull();
+    const firstBody = await firstRes.json();
+
+    const retryRes = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': key1,
+        },
+        body: reqPayload,
+      }),
+    );
+    expect(retryRes.status).toBe(200);
+    expect(retryRes.headers.get('X-Idempotent-Replay')).toBe('true');
+    expect(await retryRes.json()).toEqual(firstBody);
+
+    // 3. Reusing the same Idempotency-Key with modified payload returns 409 IDEMPOTENCY_CONFLICT
+    const conflictPayloadRes = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': key1,
+        },
+        body: JSON.stringify({
+          token,
+          message: 'different attempt message',
+        }),
+      }),
+    );
+    expect(conflictPayloadRes.status).toBe(409);
+    expect((await conflictPayloadRes.json()).code).toBe('IDEMPOTENCY_CONFLICT');
+
+    // 4. Replaying an already-consumed token without matching Idempotency-Key is blocked with 409 TOKEN_REPLAY
+    const replayRes = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': 'different-key-same-token-0002',
+        },
+        body: reqPayload,
+      }),
+    );
+    expect(replayRes.status).toBe(409);
+    expect((await replayRes.json()).code).toBe('TOKEN_REPLAY');
+
+    // 5. Reusing key1 across the next token returns 409 IDEMPOTENCY_CONFLICT
+    const crossTokenRes = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': key1,
+        },
+        body: JSON.stringify({
+          token: firstBody.token,
+          message: 'Next step',
+        }),
+      }),
+    );
+    expect(crossTokenRes.status).toBe(409);
+    expect((await crossTokenRes.json()).code).toBe('IDEMPOTENCY_CONFLICT');
+
+    // 6. Concurrent identical in-flight requests coalesce onto one execution, while differing concurrent keys reject
+    let execCount = 0;
+    const fp = buildRequestFingerprint({
+      message: 'test concurrent',
+      action: 'submit',
+      language: 'en',
+    });
+    const concurrentToken = 'concurrent.token.sig';
+    const concurrentKey = 'concurrent-key-12345678';
+    const [c1, c2, c3] = await Promise.all([
+      executeWithIdempotencyGuard({
+        token: concurrentToken,
+        idempotencyKey: concurrentKey,
+        requestFingerprint: fp,
+        execute: async () => {
+          execCount += 1;
+          await new Promise((r) => setTimeout(r, 25));
+          return {
+            status: 200,
+            body: firstBody,
+            persistInCache: true,
+          };
+        },
+      }),
+      executeWithIdempotencyGuard({
+        token: concurrentToken,
+        idempotencyKey: concurrentKey,
+        requestFingerprint: fp,
+        execute: async () => {
+          execCount += 1;
+          return { status: 200, body: firstBody, persistInCache: true };
+        },
+      }),
+      executeWithIdempotencyGuard({
+        token: concurrentToken,
+        idempotencyKey: 'conflicting-key-12345678',
+        requestFingerprint: fp,
+        execute: async () => {
+          execCount += 1;
+          return { status: 200, body: firstBody, persistInCache: true };
+        },
+      }),
+    ]);
+    expect(execCount).toBe(1);
+    expect(c1.kind).toBe('executed');
+    expect(c2).toMatchObject({ kind: 'executed', replayed: true });
+    expect(c3).toMatchObject({ kind: 'conflict', code: 'TOKEN_REPLAY' });
   });
 });

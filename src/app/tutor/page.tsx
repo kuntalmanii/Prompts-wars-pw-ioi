@@ -67,8 +67,21 @@ export default function TutorPage() {
   const activeStartRequestRef = useRef<number>(0);
   const startAbortRef = useRef<AbortController | null>(null);
   const respondAbortRef = useRef<AbortController | null>(null);
+  const pendingIdempotencyRef = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
   const inspectorButtonRef = useRef<HTMLButtonElement>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  function createIdempotencyKey(): string {
+    if (
+      typeof crypto !== 'undefined' &&
+      typeof crypto.randomUUID === 'function'
+    ) {
+      return crypto.randomUUID();
+    }
+    return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  }
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -103,6 +116,7 @@ export default function TutorPage() {
       const problemToUse = problemOverride ?? selectedProblem;
       respondAbortRef.current?.abort();
       respondAbortRef.current = null;
+      pendingIdempotencyRef.current = null;
       startAbortRef.current?.abort();
       const controller = new AbortController();
       startAbortRef.current = controller;
@@ -281,10 +295,23 @@ export default function TutorPage() {
       setIsSubmitting(true);
       setErrorMessage(null);
 
+      const requestSignature = `${sessionToken}|${action}|${language}|${message}`;
+      const idempotencyKey =
+        pendingIdempotencyRef.current?.signature === requestSignature
+          ? pendingIdempotencyRef.current.key
+          : createIdempotencyKey();
+      pendingIdempotencyRef.current = {
+        signature: requestSignature,
+        key: idempotencyKey,
+      };
+
       try {
         const response = await fetch('/api/tutor/respond', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
+          },
           body: JSON.stringify({
             token: sessionToken,
             message,
@@ -299,10 +326,17 @@ export default function TutorPage() {
             | ApiErrorResponse
             | null;
           if (response.status === 401 || errBody?.code === 'INVALID_SESSION') {
+            pendingIdempotencyRef.current = null;
             setSessionInvalidated(true);
             throw new Error(
               'Your session expired (such as after a server update or missing SESSION_SECRET). Start a new run to continue.',
             );
+          }
+          if (
+            errBody?.code === 'TOKEN_REPLAY' ||
+            errBody?.code === 'IDEMPOTENCY_CONFLICT'
+          ) {
+            pendingIdempotencyRef.current = null;
           }
           throw new Error(
             errBody?.error || 'Unable to process your response. Please retry.',
@@ -311,6 +345,7 @@ export default function TutorPage() {
 
         const data = (await response.json()) as TutorRespondResponse;
         if (controller.signal.aborted) return false;
+        pendingIdempotencyRef.current = null;
         setRunState(data.state);
         setSessionToken(data.token);
         setLatestTelemetry(data.telemetry);

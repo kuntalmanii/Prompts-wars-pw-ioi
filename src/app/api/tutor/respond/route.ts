@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import {
+  buildRequestFingerprint,
+  executeWithIdempotencyGuard,
+  parseIdempotencyKeyHeader,
+} from '@/server/idempotency';
 import { logServerEvent } from '@/server/logger';
 import {
   checkSlidingWindowRateLimit,
@@ -45,6 +50,17 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
     }
 
+    const idempotencyHeader = parseIdempotencyKeyHeader(
+      request.headers.get('idempotency-key'),
+    );
+    if (!idempotencyHeader.ok) {
+      const errorBody: ApiErrorResponse = {
+        error: idempotencyHeader.error,
+        code: 'INVALID_REQUEST',
+      };
+      return NextResponse.json(errorBody, { status: 400 });
+    }
+
     const contentLength = request.headers.get('content-length');
     if (contentLength && Number(contentLength) > MAX_RESPOND_BODY_CHARS) {
       const errorBody: ApiErrorResponse = {
@@ -85,19 +101,64 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const state = verifyState(parsed.data.token);
-    const result = await processLearnerTurn(state, {
+    const requestFingerprint = buildRequestFingerprint({
       message: parsed.data.message,
       action: parsed.data.action,
       language: parsed.data.language,
     });
 
-    const nextToken = signState(result.state);
-    const responseBody: TutorRespondResponse = {
-      ...result,
-      token: nextToken,
-    };
+    const outcome = await executeWithIdempotencyGuard({
+      token: parsed.data.token,
+      idempotencyKey: idempotencyHeader.key,
+      requestFingerprint,
+      execute: async () => {
+        try {
+          const result = await processLearnerTurn(state, {
+            message: parsed.data.message,
+            action: parsed.data.action,
+            language: parsed.data.language,
+          });
 
-    return NextResponse.json(responseBody, { status: 200 });
+          const nextToken = signState(result.state);
+          const responseBody: TutorRespondResponse = {
+            ...result,
+            token: nextToken,
+          };
+
+          return {
+            status: 200,
+            body: responseBody,
+            persistInCache: true,
+          };
+        } catch (err) {
+          if (err instanceof RunCompletedError) {
+            const errorBody: ApiErrorResponse = {
+              error: err.message,
+              code: 'RUN_ALREADY_COMPLETED',
+            };
+            return {
+              status: 409,
+              body: errorBody,
+              persistInCache: false,
+            };
+          }
+          throw err;
+        }
+      },
+    });
+
+    if (outcome.kind === 'conflict') {
+      const errorBody: ApiErrorResponse = {
+        error: outcome.error,
+        code: outcome.code,
+      };
+      return NextResponse.json(errorBody, { status: 409 });
+    }
+
+    return NextResponse.json(outcome.body, {
+      status: outcome.status,
+      headers: outcome.replayed ? { 'X-Idempotent-Replay': 'true' } : undefined,
+    });
   } catch (err) {
     if (err instanceof SessionTokenError) {
       const errorBody: ApiErrorResponse = {
@@ -105,14 +166,6 @@ export async function POST(request: Request): Promise<NextResponse> {
         code: 'INVALID_SESSION',
       };
       return NextResponse.json(errorBody, { status: 401 });
-    }
-
-    if (err instanceof RunCompletedError) {
-      const errorBody: ApiErrorResponse = {
-        error: err.message,
-        code: 'RUN_ALREADY_COMPLETED',
-      };
-      return NextResponse.json(errorBody, { status: 409 });
     }
 
     logServerEvent('error', 'tutor_respond_unexpected_error', {

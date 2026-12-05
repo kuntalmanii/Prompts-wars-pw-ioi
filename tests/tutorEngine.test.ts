@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { POST as startPOST } from '@/app/api/session/start/route';
 import { POST as respondPOST } from '@/app/api/tutor/respond/route';
+import { resetIdempotencyStoreForTests } from '@/server/idempotency';
 import type { TutorModelOutput } from '@/server/promptBuilder';
 import {
   computeBinarySearchTrace,
@@ -44,6 +45,7 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
   const originalSecret = process.env.SESSION_SECRET;
 
   afterEach(() => {
+    resetIdempotencyStoreForTests();
     if (originalKey === undefined) {
       delete process.env.GEMINI_API_KEY;
     } else {

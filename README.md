@@ -136,7 +136,7 @@ A Socratic AI learning companion built for **"The AI Learning Companion — Teac
 - **Server-Side Secret Isolation:** `GEMINI_API_KEY` and `SESSION_SECRET` are accessed strictly inside `src/server/*` and never exposed via `NEXT_PUBLIC_*` variables or client bundles (`tests/architecture.test.ts` enforces this across all client/shared files). `GET /api/health` returns only `{ status: 'ok', aiConfigured: boolean }`.
 - **Stateless Tamper-Proof Sessions (`src/server/sessionToken.ts`):** Authoritative `RunState` tokens are Base64URL-encoded and verified via constant-time `crypto.timingSafeEqual` + strict Zod validation.
 - **HTTP Security Headers (`next.config.ts`):** Applies `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), geolocation=()` across all routes.
-- **Adversarial Input & Abuse Defense:** Bounded sliding-window rate limiting (`src/server/rateLimit.ts`), Unicode/leetspeak-normalized prompt-injection detection, `<learner_input>` delimiters, and 2,000-character Zod message limits.
+- **Adversarial Input & Abuse Defense:** Bounded sliding-window rate limiting (`src/server/rateLimit.ts`), bounded `Idempotency-Key` deduplication & single-use turn-token replay protection (`src/server/idempotency.ts`), Unicode/leetspeak-normalized prompt-injection detection, `<learner_input>` delimiters, and 2,000-character Zod message limits.
 - **Zero Personal Data:** No accounts, cookies, emails, analytics scripts, or database persistence.
 
 ---
@@ -144,5 +144,4 @@ A Socratic AI learning companion built for **"The AI Learning Companion — Teac
 ## Known Limitations & Pre-Deployment Notes
 
 - **Vercel Environment Variables:** Configure `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, and a 32+ byte random `SESSION_SECRET` in Vercel Project Settings before production deployment.
-- **Stateless Token Replay Across Tabs:** Because session tokens are stateless HMAC-SHA256 tokens without server-side revocation storage, duplicating an in-progress token could replay an earlier turn; pairing with a short-lived nonce store (e.g., Redis/KV) is straightforward if cross-tab replay prevention is required.
-- **Per-Instance Rate Limiter:** The in-memory IP sliding-window limiter resets per serverless isolate; backing it with distributed Redis/KV would share limits across global edge/serverless regions.
+- **Distributed Replay & Rate Limiter Scope:** The in-memory idempotency/token-replay store (`src/server/idempotency.ts`) and sliding-window rate limiter protect single Node.js/warm serverless isolates with bounded LRU + TTL caching; backing both with distributed Redis/KV shares replay state across multiple concurrent serverless instances.
