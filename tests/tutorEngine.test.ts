@@ -945,4 +945,29 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
       'incorrect final 0-based index (3)',
     );
   });
+
+  it('Scenario 24: Fallback mode advances hintCount 0 -> 1 -> 2 on non-keyword linear/confused attempts while keeping unrelated off-topic at 0', async () => {
+    delete process.env.GEMINI_API_KEY;
+
+    const offTopicRes = await processLearnerTurn(createInitialRunState(), {
+      message: 'What is the capital of France?',
+    });
+    expect(offTopicRes.latestResponse.action).toBe('redirect');
+    expect(offTopicRes.state.hintCount).toBe(0);
+
+    let state = createInitialRunState();
+    const turn1 = await processLearnerTurn(state, {
+      message: 'I check one by one from the start.',
+    });
+    expect(turn1.latestResponse.action).toBe('hint_1');
+    expect(turn1.state.hintCount).toBe(1);
+    expect(turn1.latestResponse.detectedMisconception).toContain('linear scan');
+
+    state = turn1.state;
+    const turn2 = await processLearnerTurn(state, {
+      message: "I don't know what to do next, I am stuck.",
+    });
+    expect(turn2.latestResponse.action).toBe('hint_2');
+    expect(turn2.state.hintCount).toBe(2);
+  });
 });

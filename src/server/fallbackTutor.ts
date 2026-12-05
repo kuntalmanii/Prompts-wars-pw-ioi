@@ -52,7 +52,7 @@ function buildDomainVocabRegex(problem: PracticeProblem): RegExp {
     .join('|');
 
   const regex = new RegExp(
-    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|o\\(log)\\b|${numberMatchers})`,
+    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|linear|scan|scanning|sequential|sequentially|one\\s+by\\s+one|1[- ]based|1[- ]indexed|confused|stuck|idk|not\\s+sure|don['’]t\\s+know|what\\s+next|samajh|kya|kaise|pehle|aage|batao|madhy|o\\(log)\\b|(?:खोज|सीमा|मध्य|समझ|नहीं|कदम|बताइए)|${numberMatchers})`,
     'i',
   );
 
@@ -291,8 +291,8 @@ export function analyzeLearnerCheckpoints(
   const cumulativeText = [...priorLearnerText, latestMessage].join('\n');
 
   const vocabRegex = buildDomainVocabRegex(activeProblem);
-  const isOffTopic = !vocabRegex.test(latestMessage);
   const misconception = detectMisconception(latestMessage, activeProblem, trace);
+  const isOffTopic = misconception === null && !vocabRegex.test(latestMessage);
 
   const coverage: ElementCoverage = {
     initialBounds: detectInitialBounds(cumulativeText, activeProblem.array.length - 1),
