@@ -45,7 +45,7 @@ function parseRawIntegers(raw: string): {
         error: `"${token}" is outside safe integer range.`,
       };
     }
-    numbers.push(parsed);
+    numbers.push(parsed === 0 ? 0 : parsed);
   }
 
   return { validTokens: true, numbers };
@@ -57,6 +57,7 @@ export function AddProblemModal({
   onCreateProblem,
 }: AddProblemModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const pressedOutsideRef = useRef<boolean>(false);
 
   const titleInputId = useId();
@@ -75,6 +76,7 @@ export function AddProblemModal({
 
     if (open && !dialog.open) {
       dialog.showModal();
+      titleInputRef.current?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -101,7 +103,8 @@ export function AddProblemModal({
     const targetValid =
       /^-?\d+$/.test(trimmedTarget) && Number.isSafeInteger(Number(trimmedTarget));
 
-    const targetNum = targetValid ? Number(trimmedTarget) : 0;
+    const rawTargetNum = targetValid ? Number(trimmedTarget) : 0;
+    const targetNum = rawTargetNum === 0 ? 0 : rawTargetNum;
     const isTargetAbsent = targetValid && withinCount && !nums.includes(targetNum);
 
     return {
@@ -220,6 +223,7 @@ export function AddProblemModal({
               Problem Title <span className="font-normal text-[#475569]">(optional)</span>
             </label>
             <input
+              ref={titleInputRef}
               id={titleInputId}
               type="text"
               autoFocus

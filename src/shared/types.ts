@@ -163,28 +163,9 @@ export interface EngineTelemetry {
   clarificationUsed: boolean;
 }
 
-export interface StartSessionProblemInput {
-  id?: string;
-  title?: string;
-  array: number[];
-  target: number;
-}
-
-export interface StartSessionRequest {
-  conceptId?: string;
-  problem?: StartSessionProblemInput;
-}
-
 export interface StartSessionResponse {
   state: RunState;
   token: string;
-}
-
-export interface TutorRespondRequest {
-  token: string;
-  message: string;
-  action?: TutorRequestAction;
-  language?: TutorLanguage;
 }
 
 export interface TutorRespondResponse {

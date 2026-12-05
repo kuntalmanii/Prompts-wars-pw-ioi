@@ -198,9 +198,15 @@ function buildFullSolutionLeakPatterns(trace: ReferenceSolution): RegExp[] {
   ];
 
   if (trace.searchSuccessful) {
+    // When target sits at index 0, allow neutral lower-bound phrasing ("start at index 0", "low = 0")
+    const indexSpoilerPattern =
+      trace.foundIndex === 0
+        ? /(?<!\b(?:starts?|starting|begins?|beginning|from|low|0-based)\s+(?:at\s+)?)(?<!\(\s*at\s+)(?:\bat\s+)?index\s*(?:=|is|:)?\s*0\b/i
+        : new RegExp(`\\b(?:at\\s+)?index\\s*(?:=|is|:)?\\s*${trace.foundIndex}\\b`, 'i');
+
     patterns.push(
       new RegExp(`\\bfound\\s+(?:at\\s+)?index\\s*(?:=|is|:)?\\s*${trace.foundIndex}\\b`, 'i'),
-      new RegExp(`\\b(?:at\\s+)?index\\s*(?:=|is|:)?\\s*${trace.foundIndex}\\b`, 'i'),
+      indexSpoilerPattern,
       new RegExp(`\\bposition\\s*(?:=|is|:)?\\s*${trace.foundIndex}\\b`, 'i'),
     );
   } else {

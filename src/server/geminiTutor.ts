@@ -9,8 +9,8 @@ import {
   type TutorModelOutput,
 } from './promptBuilder';
 
-export class GeminiUnavailableError extends Error {
-  constructor(message: string, public readonly causeError?: unknown) {
+class GeminiUnavailableError extends Error {
+  constructor(message: string) {
     super(message);
     this.name = 'GeminiUnavailableError';
   }
@@ -99,7 +99,7 @@ function getOrCreateGeminiClient(apiKey: string): GoogleGenAI {
   return client;
 }
 
-export function getGeminiApiKey(): string | null {
+function getGeminiApiKey(): string | null {
   const raw = process.env.GEMINI_API_KEY?.trim();
   if (!raw || raw === 'your_gemini_api_key_here') {
     return null;
@@ -111,12 +111,12 @@ export function isGeminiConfigured(): boolean {
   return getGeminiApiKey() !== null;
 }
 
-export function getGeminiModelName(): string {
+function getGeminiModelName(): string {
   const configured = process.env.GEMINI_MODEL?.trim();
   return configured && configured.length > 0 ? configured : DEFAULT_GEMINI_MODEL;
 }
 
-export function getGeminiFallbackModelName(): string {
+function getGeminiFallbackModelName(): string {
   const configured = process.env.GEMINI_FALLBACK_MODEL?.trim();
   return configured && configured.length > 0
     ? configured
@@ -273,15 +273,5 @@ export async function evaluateWithGeminiDetailed(
     lastError instanceof Error
       ? lastError.message
       : 'All Gemini cascade models failed.',
-    lastError,
   );
-}
-
-export async function evaluateWithGemini(
-  state: RunState,
-  learnerMessage: string,
-  language: TutorLanguage = 'en',
-): Promise<TutorModelOutput> {
-  const result = await evaluateWithGeminiDetailed(state, learnerMessage, language);
-  return result.output;
 }

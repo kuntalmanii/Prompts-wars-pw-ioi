@@ -59,24 +59,18 @@ export function VisualBinarySearchTracer({
   const isFinalStep = safeIndex === iterations.length - 1;
 
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || iterations.length <= 1) return;
 
-    const timer = window.setInterval(() => {
-      setActiveStepIndex((prev) => {
-        if (prev >= iterations.length - 1) {
-          setIsPlaying(false);
-          return prev;
-        }
-        const next = prev + 1;
-        if (next >= iterations.length - 1) {
-          setIsPlaying(false);
-        }
-        return next;
-      });
+    const timer = window.setTimeout(() => {
+      const next = Math.min(safeIndex + 1, iterations.length - 1);
+      setActiveStepIndex(next);
+      if (next >= iterations.length - 1) {
+        setIsPlaying(false);
+      }
     }, 1250);
 
-    return () => window.clearInterval(timer);
-  }, [isPlaying, iterations.length]);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, safeIndex, iterations.length]);
 
   if (!currentStep) {
     return null;
@@ -149,8 +143,9 @@ export function VisualBinarySearchTracer({
 
             <button
               type="button"
+              disabled={iterations.length <= 1}
               onClick={handleTogglePlay}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#15803D] bg-[#15803D] px-2.5 py-1 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#166534]"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#15803D] bg-[#15803D] px-2.5 py-1 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isPlaying ? (
                 <>

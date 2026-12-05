@@ -35,10 +35,6 @@ function numTokenPattern(n: number): string {
   return `\\b${n}\\b`;
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 const MAX_VOCAB_CACHE_SIZE = 64;
 const domainVocabCache = new Map<string, RegExp>();
 
@@ -259,14 +255,16 @@ function detectMisconception(
 
   if (!trace.searchSuccessful) {
     if (
-      /\bfound\s+(?:at|@)\s*(?:index|position)\s*\d+\b/i.test(latestText)
+      /(?<!\b(?:not|never|no)\s+)\bfound\s+(?:at|@)\s*(?:index|position)\s*\d+\b/i.test(
+        latestText,
+      )
     ) {
       return `Claimed target ${problem.target} was found even though it is absent from the array (loop ends with low > high).`;
     }
   } else {
     const idxMatch = latestText.match(
       new RegExp(
-        `\\b(?:found|target|${escapeRegExp(String(problem.target))}|final\\s+index)\\b.{0,25}\\bindex\\s*(?:=|is|:)?\\s*(\\d+)\\b`,
+        `(?:\\b(?:found|target|final\\s+index)\\b|${numTokenPattern(problem.target)}).{0,25}\\bindex\\s*(?:=|is|:)?\\s*(\\d+)\\b`,
         'i',
       ),
     );

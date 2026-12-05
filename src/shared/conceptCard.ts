@@ -15,7 +15,7 @@ export const OFFICIAL_PROBLEM: PracticeProblem = {
   badge: 'Official',
 };
 
-export const PRESET_PROBLEMS: readonly PracticeProblem[] = [
+const PRESET_PROBLEMS: readonly PracticeProblem[] = [
   {
     id: 'absent_target',
     title: 'Absent Target (6)',

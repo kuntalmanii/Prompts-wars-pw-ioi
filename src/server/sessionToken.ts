@@ -227,16 +227,3 @@ export function verifyState(token: string): RunState {
 
   return parsedEnvelope.data.state;
 }
-
-export function safeVerifyState(
-  token: string,
-): { ok: true; state: RunState } | { ok: false; error: string } {
-  try {
-    return { ok: true, state: verifyState(token) };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : 'Invalid session token.',
-    };
-  }
-}

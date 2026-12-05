@@ -339,10 +339,10 @@ export function TraceInputDock({
               className={`auto-grow-textarea w-full rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] py-3 pl-3.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#15803D] disabled:cursor-not-allowed disabled:bg-[#F1F5F9] disabled:text-[#64748B] ${
                 speechSupported && !isCompleted
                   ? inputValue.length > 0
-                    ? 'pr-24'
+                    ? 'pr-28'
                     : 'pr-12'
                   : inputValue.length > 0 && !isCompleted
-                    ? 'pr-16'
+                    ? 'pr-20'
                     : 'pr-3.5'
               }`}
             />

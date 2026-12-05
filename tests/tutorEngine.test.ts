@@ -865,4 +865,84 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(res.state.clarificationUsed).toBe(true);
     expect(res.telemetry.leakGuard).toBe('passed');
   });
+
+  it('Scenario 22: boundary_left (target at index 0) allows lower-bound hints mentioning index 0 without false spoiler alerts while blocking actual index-0 spoilers', async () => {
+    const boundaryLeft = {
+      id: 'boundary_left',
+      title: 'First Element (2)',
+      array: [2, 5, 9, 14, 18, 21, 27],
+      target: 2,
+      isOfficial: false,
+    };
+
+    const neutralHint = await processLearnerTurn(
+      createInitialRunState(undefined, { problem: boundaryLeft }),
+      { message: 'I want to search for 2.' },
+      {
+        evaluateAI: makeMockAI({
+          classification: 'partial',
+          suggestedAction: 'hint_1',
+          tutorReply:
+            'Binary Search starts at index 0 (`low = 0`) and `high = 6`. Compute the first `mid = floor((low + high) / 2)`.',
+        }),
+      },
+    );
+    expect(neutralHint.latestResponse.action).toBe('hint_1');
+    expect(neutralHint.telemetry.leakGuard).toBe('passed');
+    expect(neutralHint.latestResponse.tutorReply).toContain('starts at index 0');
+
+    const spoilerHint = await processLearnerTurn(
+      createInitialRunState(undefined, { problem: boundaryLeft }),
+      { message: 'I want to search for 2.' },
+      {
+        evaluateAI: makeMockAI({
+          classification: 'partial',
+          suggestedAction: 'hint_1',
+          tutorReply: 'Target 2 is found at index 0!',
+        }),
+      },
+    );
+    expect(spoilerHint.latestResponse.action).toBe('hint_1');
+    expect(spoilerHint.telemetry.leakGuard).toBe('reclassified');
+  });
+
+  it('Scenario 23: Absent-target negation ("not found at index 0") is not flagged as misconception, while wrong negative-target index IS detected', async () => {
+    delete process.env.GEMINI_API_KEY;
+
+    const absentProblem = {
+      id: 'absent_target',
+      title: 'Absent Target (6)',
+      array: [1, 4, 7, 10, 13],
+      target: 6,
+      isOfficial: false,
+    };
+    const absentRes = await processLearnerTurn(
+      createInitialRunState(undefined, { problem: absentProblem }),
+      {
+        message:
+          'low=0, high=4. Iter 1: mid=2, array[2]=7 > 6 so high=1. Iter 2: low=0, high=1, mid=0, array[0]=1 < 6 so low=1. Iter 3: low=1, high=1, mid=1, array[1]=4 < 6 so low=2. Target 6 is not found at index 0 or anywhere since low > high after 3 inspections.',
+      },
+    );
+    expect(absentRes.state.status).toBe('completed');
+    expect(absentRes.latestResponse.action).toBe('complete_correct');
+
+    const negativeProblem = {
+      id: 'neg_problem',
+      title: 'Negatives',
+      array: [-10, -5, 0, 5, 10],
+      target: -5,
+      isOfficial: false,
+    };
+    const wrongNegIndex = await processLearnerTurn(
+      createInitialRunState(undefined, { problem: negativeProblem }),
+      {
+        message:
+          'low=0, high=4, mid=2 (0). Then -5 is at index 3.',
+      },
+    );
+    expect(wrongNegIndex.latestResponse.action).toBe('hint_1');
+    expect(wrongNegIndex.latestResponse.detectedMisconception).toContain(
+      'incorrect final 0-based index (3)',
+    );
+  });
 });

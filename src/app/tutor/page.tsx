@@ -100,11 +100,14 @@ export default function TutorPage() {
       toastText: string = 'New run started',
     ) => {
       const problemToUse = problemOverride ?? selectedProblem;
+      respondAbortRef.current?.abort();
+      respondAbortRef.current = null;
       startAbortRef.current?.abort();
       const controller = new AbortController();
       startAbortRef.current = controller;
 
       const requestId = ++activeStartRequestRef.current;
+      setIsSubmitting(false);
       setIsStarting(true);
       setErrorMessage(null);
 
@@ -298,6 +301,7 @@ export default function TutorPage() {
         }
 
         const data = (await response.json()) as TutorRespondResponse;
+        if (controller.signal.aborted) return false;
         setRunState(data.state);
         setSessionToken(data.token);
         setLatestTelemetry(data.telemetry);

@@ -153,6 +153,8 @@ export function InteractiveBinaryGrid() {
     const actMajor: boolean[] = [];
     const actSize: number[] = [];
     const actColorIdx: number[] = [];
+    const majorIdleX: number[] = [];
+    const majorIdleY: number[] = [];
 
     function drawStaticGrid() {
       if (!ctx || width <= 0 || height <= 0) return;
@@ -181,10 +183,10 @@ export function InteractiveBinaryGrid() {
         const y = r * GRID_STEP;
         for (let c = 0; c < cols; c += 4) {
           const x = c * GRID_STEP;
-          ctx.moveTo(x - 3, y);
-          ctx.lineTo(x + 3, y);
-          ctx.moveTo(x, y - 3);
-          ctx.lineTo(x, y + 3);
+          ctx.moveTo(x - 3.1, y);
+          ctx.lineTo(x + 3.1, y);
+          ctx.moveTo(x, y - 3.1);
+          ctx.lineTo(x, y + 3.1);
         }
       }
       ctx.stroke();
@@ -207,9 +209,11 @@ export function InteractiveBinaryGrid() {
         height * 0.46 + Math.cos(nowMs * 0.00029) * Math.min(110, height * 0.22);
       const ambientWeight = 1 - pointerPresence * 0.7;
 
-      activeRipples = activeRipples.filter(
-        (ripple) => nowMs - ripple.startTime <= RIPPLE_DURATION_MS,
-      );
+      if (activeRipples.length > 0) {
+        activeRipples = activeRipples.filter(
+          (ripple) => nowMs - ripple.startTime <= RIPPLE_DURATION_MS,
+        );
+      }
       const hasRipples = activeRipples.length > 0;
       const cursorActive = pointerPresence > 0.01;
       const ambientActive = ambientWeight > 0.05;
@@ -226,12 +230,12 @@ export function InteractiveBinaryGrid() {
       actMajor.length = 0;
       actSize.length = 0;
       actColorIdx.length = 0;
+      majorIdleX.length = 0;
+      majorIdleY.length = 0;
 
       // Pass 1: Batch ALL unhighlighted dots into 1 fill + collect highlighted vertices cleanly
       ctx.fillStyle = BASE_SLATE_RGBA;
       ctx.beginPath();
-      const majorIdleX: number[] = [];
-      const majorIdleY: number[] = [];
 
       for (let r = 0; r < rows; r++) {
         const docRow = startRowIndex + r;

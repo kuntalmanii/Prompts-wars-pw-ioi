@@ -107,30 +107,32 @@ dialog.editorial-dialog::backdrop {
 }
 
 @supports not (field-sizing: content) {
-  .growable-textarea-wrap {
-    display: grid;
-  }
+  @layer components {
+    .growable-textarea-wrap {
+      display: grid;
+    }
 
-  .growable-textarea-wrap::after,
-  .growable-textarea-wrap > textarea {
-    grid-area: 1 / 1 / 2 / 2;
-    font: inherit;
-    line-height: inherit;
-    padding: 0.75rem 0.875rem;
-  }
+    .growable-textarea-wrap::after,
+    .growable-textarea-wrap > textarea {
+      grid-area: 1 / 1 / 2 / 2;
+      font: inherit;
+      line-height: inherit;
+      padding: 0.75rem 0.875rem;
+    }
 
-  .growable-textarea-wrap::after {
-    content: attr(data-replicated-value) " ";
-    white-space: pre-wrap;
-    word-break: break-word;
-    visibility: hidden;
-    border: 1px solid transparent;
-    min-block-size: 4.5rem;
-    max-block-size: 9.5rem;
-  }
+    .growable-textarea-wrap::after {
+      content: attr(data-replicated-value) " ";
+      white-space: pre-wrap;
+      word-break: break-word;
+      visibility: hidden;
+      border: 1px solid transparent;
+      min-block-size: 4.5rem;
+      max-block-size: 9.5rem;
+    }
 
-  .growable-textarea-wrap > textarea {
-    resize: none;
-    overflow-y: auto;
+    .growable-textarea-wrap > textarea {
+      resize: none;
+      overflow-y: auto;
+    }
   }
 }

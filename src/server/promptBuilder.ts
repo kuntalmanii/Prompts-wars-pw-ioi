@@ -78,7 +78,7 @@ export function computeTurnConstraints(state: RunState): PromptTurnConstraints {
   };
 }
 
-export function sanitizeLearnerInputForPrompt(input: string): string {
+function sanitizeLearnerInputForPrompt(input: string): string {
   return input
     .normalize('NFKC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
@@ -90,7 +90,7 @@ export function sanitizeLearnerInputForPrompt(input: string): string {
     .trim();
 }
 
-export function getLanguageGuidance(language: TutorLanguage): string {
+function getLanguageGuidance(language: TutorLanguage): string {
   switch (language) {
     case 'hi':
       return 'Write tutorReply, summaryRationale, and nextStepRecommendation in clear, natural Hindi (Devanagari script). Keep ALL code/math tokens (`low`, `high`, `mid`, `array[mid]`, `floor((low + high) / 2)`, `O(log n)`), array indices/values, Concept Card accuracy, and JSON enum fields strictly intact.';

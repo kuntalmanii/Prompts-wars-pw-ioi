@@ -46,7 +46,6 @@ import {
 // Re-export guardrail helpers cleanly for tests and server callers
 export {
   hasClarificationLeak,
-  hasFullSolutionLeak,
   isPlainShowSolutionRequest,
   isPromptInjection,
 };
