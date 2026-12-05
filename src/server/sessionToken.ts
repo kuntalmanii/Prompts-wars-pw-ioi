@@ -146,7 +146,9 @@ function getSigningSecret(): string {
       .randomBytes(32)
       .toString('hex');
     logServerEvent('warn', 'ephemeral_session_secret_generated', {
-      reason: 'SESSION_SECRET not configured; generated process CSPRNG key.',
+      reason: process.env.VERCEL
+        ? 'SESSION_SECRET and GEMINI_API_KEY are missing on Vercel; configure SESSION_SECRET so serverless instances verify the same tokens.'
+        : 'SESSION_SECRET not configured; generated process CSPRNG key.',
     });
   }
   return globalForSecret.__teachDontTellEphemeralSecret;

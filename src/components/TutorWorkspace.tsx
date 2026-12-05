@@ -38,6 +38,7 @@ interface TutorWorkspaceProps {
   isSubmitting: boolean;
   focusInputTrigger: number;
   errorMessage: string | null;
+  sessionInvalidated?: boolean;
   onDismissError: () => void;
   onSubmitAttempt: (message: string) => Promise<boolean>;
   onShowSolution: () => Promise<void>;
@@ -191,6 +192,7 @@ export function TutorWorkspace({
   isSubmitting,
   focusInputTrigger,
   errorMessage,
+  sessionInvalidated = false,
   onDismissError,
   onSubmitAttempt,
   onShowSolution,
@@ -200,7 +202,7 @@ export function TutorWorkspace({
   const streamEndRef = useRef<HTMLDivElement>(null);
 
   const isCompleted = state?.status === 'completed';
-  const isBusy = isStarting || isSubmitting || !state;
+  const isBusy = isStarting || isSubmitting || !state || sessionInvalidated;
   const messages = state?.messages ?? [];
 
   // Keep newest tutor feedback / summary in view smoothly
@@ -388,22 +390,29 @@ export function TutorWorkspace({
               <span>{errorMessage}</span>
             </div>
             <div className="flex items-center gap-2">
-              {!state && (
+              {(!state || sessionInvalidated) && (
                 <button
                   type="button"
+                  disabled={isStarting}
                   onClick={() => void onStartNewRun()}
-                  className="rounded-md border border-[#FCA5A5] bg-[#FFFFFF] px-2.5 py-1 font-semibold text-[#991B1B] transition-colors hover:bg-[#FEE2E2]"
+                  className="rounded-md border border-[#FCA5A5] bg-[#FFFFFF] px-2.5 py-1 font-semibold text-[#991B1B] transition-colors hover:bg-[#FEE2E2] disabled:opacity-50"
                 >
-                  Retry Session
+                  {!state
+                    ? 'Retry Session'
+                    : isStarting
+                      ? 'Starting New Run…'
+                      : 'Start New Run'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={onDismissError}
-                className="rounded-md px-2 py-1 font-medium text-[#991B1B] hover:bg-[#FEE2E2]"
-              >
-                Dismiss
-              </button>
+              {!sessionInvalidated && (
+                <button
+                  type="button"
+                  onClick={onDismissError}
+                  className="rounded-md px-2 py-1 font-medium text-[#991B1B] hover:bg-[#FEE2E2]"
+                >
+                  Dismiss
+                </button>
+              )}
             </div>
           </motion.div>
         )}

@@ -61,6 +61,7 @@ export default function TutorPage() {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [focusInputTrigger, setFocusInputTrigger] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sessionInvalidated, setSessionInvalidated] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const activeStartRequestRef = useRef<number>(0);
@@ -109,6 +110,7 @@ export default function TutorPage() {
       const requestId = ++activeStartRequestRef.current;
       setIsSubmitting(false);
       setIsStarting(true);
+      setSessionInvalidated(false);
       setErrorMessage(null);
 
       try {
@@ -146,6 +148,7 @@ export default function TutorPage() {
         setSelectedProblem(data.state.activeProblem);
         setRunState(data.state);
         setSessionToken(data.token);
+        setSessionInvalidated(false);
         setLatestTelemetry(null);
         setFocusInputTrigger((count) => count + 1);
         showToast(toastText);
@@ -295,6 +298,12 @@ export default function TutorPage() {
           const errBody = (await response.json().catch(() => null)) as
             | ApiErrorResponse
             | null;
+          if (response.status === 401 || errBody?.code === 'INVALID_SESSION') {
+            setSessionInvalidated(true);
+            throw new Error(
+              'Your session expired (such as after a server update or missing SESSION_SECRET). Start a new run to continue.',
+            );
+          }
           throw new Error(
             errBody?.error || 'Unable to process your response. Please retry.',
           );
@@ -382,6 +391,7 @@ export default function TutorPage() {
                 isSubmitting={isSubmitting}
                 focusInputTrigger={focusInputTrigger}
                 errorMessage={errorMessage}
+                sessionInvalidated={sessionInvalidated}
                 onDismissError={() => setErrorMessage(null)}
                 onSubmitAttempt={handleSubmitAttempt}
                 onShowSolution={handleShowSolution}
