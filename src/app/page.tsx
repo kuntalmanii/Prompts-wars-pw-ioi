@@ -26,9 +26,9 @@ const PROTOCOL_STEPS = [
   },
   {
     turn: 'Turn 3',
-    title: 'Mastery or Guided Wrap-Up',
+    title: 'Mastery or Worked Answer & Logic',
     description:
-      'Complete the trace accurately to earn Demonstrated Understanding (0 hints) or Developing (1–2 hints). If unresolved after Turn 3, the run closes without spoiling the answer (Show Solution remains optional).',
+      'Complete the trace accurately to earn Demonstrated Understanding (0 hints) or Developing (1–2 hints). If still unresolved after 3 turns and hints, the tutor reveals the complete worked answer, logic, and interactive Visual Trace Player.',
   },
 ] as const;
 

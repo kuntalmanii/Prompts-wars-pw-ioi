@@ -158,7 +158,7 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     );
   });
 
-  it('Scenario 3: Incorrect/Partial through Turn 3 progresses Hint 1 -> Hint 2 -> closes as Getting Started without revealing solution and rejects Turn 4', async () => {
+  it('Scenario 3: Incorrect/Partial through Turn 3 progresses Hint 1 -> Hint 2 -> reveals complete answer & logic as Getting Started and rejects Turn 4', async () => {
     const mockIncorrect = makeMockAI({
       classification: 'incorrect',
       detectedMisconception: 'Not yet tracing Binary Search boundaries',
@@ -206,18 +206,19 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     );
     expect(t3.state.turnCount).toBe(3);
     expect(t3.state.status).toBe('completed');
-    expect(t3.state.solutionRevealed).toBe(false);
-    expect(t3.latestResponse.action).toBe('redirect');
+    expect(t3.state.solutionRevealed).toBe(true);
+    expect(t3.latestResponse.action).toBe('reveal_solution');
     expect(t3.state.summary?.understandingLabel).toBe('Getting Started');
-    expect(t3.state.summary?.referenceSolution).toBeUndefined();
-    expect(t3.latestResponse.tutorReply).not.toContain('Found at index 5');
+    expect(t3.state.summary?.referenceSolution?.foundAtIndex).toBe(5);
+    expect(t3.latestResponse.tutorReply).toContain('Found at index 5');
+    expect(t3.latestResponse.tutorReply).toContain('floor((low + high) / 2)');
 
     await expect(
       processLearnerTurn(t3.state, { message: SAMPLE_CORRECT_TRACE }),
     ).rejects.toThrow(RunCompletedError);
   });
 
-  it('Scenario 4: Clarification Limit Rule forces Hint 1 (max 1 hint total) on Turn 2 after Turn 1 clarification, then closes without reveal on Turn 3', async () => {
+  it('Scenario 4: Clarification Limit Rule forces Hint 1 (max 1 hint total) on Turn 2 after Turn 1 clarification, then reveals answer & logic on Turn 3', async () => {
     const t1 = await processLearnerTurn(
       createInitialRunState(),
       { message: 'We halve the array repeatedly.' },
@@ -263,11 +264,12 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(t3.state.turnCount).toBe(3);
     expect(t3.state.hintCount).toBe(1);
     expect(t3.state.status).toBe('completed');
-    expect(t3.state.solutionRevealed).toBe(false);
-    expect(t3.latestResponse.action).toBe('redirect');
+    expect(t3.state.solutionRevealed).toBe(true);
+    expect(t3.latestResponse.action).toBe('reveal_solution');
     expect(t3.state.summary?.understandingLabel).toBe('Getting Started');
-    expect(t3.state.summary?.referenceSolution).toBeUndefined();
-    expect(t3.latestResponse.tutorReply).not.toContain('Found at index 5');
+    expect(t3.state.summary?.referenceSolution?.foundAtIndex).toBe(5);
+    expect(t3.latestResponse.tutorReply).toContain('Found at index 5');
+    expect(t3.latestResponse.tutorReply).toContain('floor((low + high) / 2)');
   });
 
   it('Scenario 5: Explicit Show Solution (button action and plain text) immediately reveals solution as Getting Started', async () => {

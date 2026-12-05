@@ -285,12 +285,12 @@ export function VisualBinarySearchTracer({
         </div>
       </div>
 
-      {/* Reference Answer Table & Final Summary (shown whenever solution is revealed) */}
+      {/* Reference Answer Table, Logic & Final Summary (shown whenever solution is revealed) */}
       {solutionRevealed && (
         <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F7F8F5] px-4 py-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-              Reference Answer Table
+              Complete Worked Answer &amp; Logic
             </h3>
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold text-[#0F172A]">
               <span className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5">
@@ -309,6 +309,42 @@ export function VisualBinarySearchTracer({
                 Middle elements inspected: {inspectedCount}
               </span>
             </div>
+          </div>
+
+          <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs leading-relaxed text-[#334155]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+              Binary Search Logic
+            </p>
+            <p className="mt-1">
+              Initialize 0-indexed bounds{' '}
+              <code className="rounded bg-[#E2E8F0]/70 px-1 py-0.5 font-mono text-[11px] text-[#0F172A]">
+                low = 0
+              </code>{' '}
+              and{' '}
+              <code className="rounded bg-[#E2E8F0]/70 px-1 py-0.5 font-mono text-[11px] text-[#0F172A]">
+                high = {Math.max(0, array.length - 1)}
+              </code>
+              . While{' '}
+              <code className="rounded bg-[#E2E8F0]/70 px-1 py-0.5 font-mono text-[11px] text-[#0F172A]">
+                low &lt;= high
+              </code>
+              , compute{' '}
+              <code className="rounded bg-[#E2E8F0]/70 px-1 py-0.5 font-mono text-[11px] text-[#0F172A]">
+                mid = floor((low + high) / 2)
+              </code>
+              : if{' '}
+              <code className="rounded bg-[#E2E8F0]/70 px-1 py-0.5 font-mono text-[11px] text-[#0F172A]">
+                array[mid] === {target}
+              </code>
+              , return <code className="font-mono text-[#0F172A]">mid</code>; if{' '}
+              <code className="rounded bg-[#E2E8F0]/70 px-1 py-0.5 font-mono text-[11px] text-[#0F172A]">
+                array[mid] &lt; {target}
+              </code>
+              , discard the left half (
+              <code className="font-mono text-[#0F172A]">low = mid + 1</code>);
+              otherwise discard the right half (
+              <code className="font-mono text-[#0F172A]">high = mid - 1</code>).
+            </p>
           </div>
 
           <div className="overflow-x-auto">

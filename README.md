@@ -51,7 +51,7 @@ A Socratic AI learning companion built for **"The AI Learning Companion — Teac
 |  Deterministic State Machine & Guardrails (src/server/stateMachine.ts)      |
 |  Pre-AI Checks:                                                             |
 |   - Reject completed or turn>=3 runs (HTTP 409)                             |
-|   - Empty/whitespace -> turn+1, redirect (auto-reveal on Turn 3)            |
+|   - Empty/whitespace -> turn+1, redirect (closes without reveal on Turn 3)  |
 |   - Adversarial prompt injection (normalized/de-obfuscated) -> redirect     |
 |     BEFORE Show Solution checks so combined jailbreaks never reveal answers |
 |   - Explicit Show Solution / plain request -> turn+1, reveal, Getting Started|
@@ -122,11 +122,11 @@ A Socratic AI learning companion built for **"The AI Learning Companion — Teac
 
 | Rule | Server Enforcement (`src/server/stateMachine.ts`) |
 | --- | --- |
-| **Turn Cap (`maxTurns: 3`)** | `turnCount` starts at `0` and increments by `1` on every submitted turn (including empty, off-topic, prompt injection, and Show Solution). Any request when `status === 'completed'` or `turnCount >= 3` is rejected with HTTP `409`. |
+| **Turn Cap (`maxTurns: 3`)** | `turnCount` starts at `0` and increments by `1` on every submitted turn (including empty, off-topic, and prompt injection). Any request when `status === 'completed'` or `turnCount >= 3` is rejected with HTTP `409`. |
 | **Hint Cap (`maxHints: 2`)** | At most 2 progressive hints (`hint_1`, `hint_2`) per run. Empty inputs, off-topic replies, and prompt injections return `redirect` and never increment `hintCount`. |
 | **Clarification Rule** | At most 1 leak-free neutral `clarification` is permitted on Turn 1 (`hintCount` stays `0`). Turn 2 strictly forbids clarification: if `hintCount === 0`, Turn 2 forces `hint_1` (max 1 hint total if Turn 1 used clarification); if `hintCount === 1`, Turn 2 forces `hint_2`. |
-| **Turn 3 Wrap-Up (No Auto-Reveal)** | Any unresolved Turn 3 (`incorrect`, `partial`, `empty`, `off_topic`, or `prompt_injection`) closes the run without revealing the final solution or worked trace. |
-| **Understanding Labels** | **Demonstrated Understanding** (solved with `0` hints, even if 1 clarification was used) · **Developing** (solved after `1` or `2` hints) · **Getting Started** (exhausted 3 turns without solving, or opted into Show Solution). Zero arbitrary mastery percentages are used. |
+| **Turn 3 Worked Answer & Logic** | Genuine unresolved Turn 3 trace attempts (`incorrect` or `partial` after hints) automatically reveal the complete worked answer, Binary Search logic, and Visual Trace Player as `Getting Started`. Adversarial `prompt_injection`, `empty`, and `off_topic` submissions remain strictly non-revealing even on Turn 3. |
+| **Understanding Labels** | **Demonstrated Understanding** (solved with `0` hints, even if 1 clarification was used) · **Developing** (solved after `1` or `2` hints) · **Getting Started** (completed Turn 3 without solving, revealing worked answer & logic for genuine trace attempts). Zero arbitrary mastery percentages are used. |
 | **Non-Spoiler Visual Tracer** | `VisualBinarySearchTracer` (`src/components/VisualBinarySearchTracer.tsx`) receives trace steps from the server **only** after `status === 'completed'` (`state.summary.referenceSolution`). |
 
 ---

@@ -771,27 +771,16 @@ export async function processLearnerTurn(
     });
   }
 
-  const fullLeakOnTurn3 = hasFullSolutionLeak(modelOutput.tutorReply, activeProblem);
-  const canUseTurn3AiReply =
-    !turnFallbackUsed &&
-    !fullLeakOnTurn3 &&
-    modelOutput.suggestedAction !== 'reveal_solution';
-
-  return buildTurnLimitNoRevealResponse({
+  return buildRevealResponse({
     ctx,
-    kind: 'attempt',
     reasonText:
       stripPercentageClaims(modelOutput.summaryRationale?.trim() ?? '') ||
-      'Used all 3 turns without completing all required Binary Search trace elements.',
+      'Used all 3 turns without completing all required Binary Search trace elements; complete worked answer and logic shown below.',
     classification: modelOutput.classification,
     misconception: safeMisconception,
     nextStep: modelOutput.nextStepRecommendation,
-    customReply: canUseTurn3AiReply
-      ? stripPercentageClaims(modelOutput.tutorReply)
-      : null,
     modelUsed,
     turnFallbackUsed,
     injectionShield: 'passed',
-    leakGuard: fullLeakOnTurn3 ? 'reclassified' : 'passed',
   });
 }

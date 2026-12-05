@@ -142,7 +142,7 @@ export function TelemetryDrawer({
                     Session Initialized (Turn {state?.turnCount ?? 0} / 3)
                   </p>
                   <p className="mt-1.5 leading-relaxed">
-                    Submit a turn or trigger Show Solution to inspect live server-verified telemetry: active model cascade, latency, Zod schema status, HMAC verification, injection shield, and leak guard.
+                    Submit a turn to inspect live server-verified telemetry: active model cascade, latency, Zod schema status, HMAC verification, injection shield, and leak guard.
                   </p>
                 </div>
               ) : (

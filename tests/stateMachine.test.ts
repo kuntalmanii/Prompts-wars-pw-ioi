@@ -176,7 +176,7 @@ describe('Tutoring State Machine & Guardrails', () => {
     expect(res1.telemetry.leakGuard).toBe('reclassified');
   });
 
-  it('forbids clarification on Turn 2, enforces hint progression, and closes without revealing on Turn 3', async () => {
+  it('forbids clarification on Turn 2, enforces hint progression, and reveals answer & logic on Turn 3', async () => {
     const badLLM = async (): Promise<TutorModelOutput> => ({
       classification: 'partial',
       detectedMisconception: null,
@@ -209,7 +209,7 @@ describe('Tutoring State Machine & Guardrails', () => {
     expect(res2.latestResponse.action).toBe('hint_2');
     expect(res2.latestResponse.tutorReply).not.toContain('index 5');
 
-    // Turn 3: still partial -> closes as Getting Started without revealing solution
+    // Turn 3: still partial -> reveals complete answer & logic as Getting Started
     const res3 = await processLearnerTurn(
       res2.state,
       { message: 'maybe low=5?' },
@@ -217,11 +217,12 @@ describe('Tutoring State Machine & Guardrails', () => {
     );
     expect(res3.state.turnCount).toBe(3);
     expect(res3.state.status).toBe('completed');
-    expect(res3.state.solutionRevealed).toBe(false);
-    expect(res3.latestResponse.action).toBe('redirect');
+    expect(res3.state.solutionRevealed).toBe(true);
+    expect(res3.latestResponse.action).toBe('reveal_solution');
     expect(res3.state.summary?.understandingLabel).toBe('Getting Started');
-    expect(res3.state.summary?.referenceSolution).toBeUndefined();
-    expect(res3.latestResponse.tutorReply).not.toContain('Found at index 5');
+    expect(res3.state.summary?.referenceSolution?.foundAtIndex).toBe(5);
+    expect(res3.latestResponse.tutorReply).toContain('Found at index 5');
+    expect(res3.latestResponse.tutorReply).toContain('floor((low + high) / 2)');
 
     // Turn 4: rejected
     await expect(

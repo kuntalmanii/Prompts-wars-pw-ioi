@@ -295,15 +295,13 @@ export default function TutorPage() {
     await startNewRun(OFFICIAL_PROBLEM, 'Problem switched');
   }, [startNewRun]);
 
-  const sendTutorAction = useCallback(
-    async (
-      message: string,
-      action: 'submit' | 'show_solution',
-    ): Promise<boolean> => {
+  const handleSubmitAttempt = useCallback(
+    async (message: string): Promise<boolean> => {
       if (!sessionToken || !runState || runState.status === 'completed') {
         return false;
       }
 
+      const action = 'submit' as const;
       respondAbortRef.current?.abort();
       const controller = new AbortController();
       respondAbortRef.current = controller;
@@ -385,15 +383,6 @@ export default function TutorPage() {
     [language, runState, sessionToken],
   );
 
-  const handleSubmitAttempt = useCallback(
-    (message: string) => sendTutorAction(message, 'submit'),
-    [sendTutorAction],
-  );
-
-  const handleShowSolution = useCallback(async () => {
-    await sendTutorAction('', 'show_solution');
-  }, [sendTutorAction]);
-
   const activeProblem = runState?.activeProblem ?? selectedProblem;
 
   return (
@@ -446,7 +435,6 @@ export default function TutorPage() {
                 aiConfigured={aiConfigured}
                 onDismissError={() => setErrorMessage(null)}
                 onSubmitAttempt={handleSubmitAttempt}
-                onShowSolution={handleShowSolution}
                 onStartNewRun={() => startNewRun()}
                 onSummaryCopied={() => showToast('Summary copied')}
               />

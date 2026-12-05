@@ -256,7 +256,7 @@ export function TopBar({
                         </span>
                         <span>
                           <strong className="font-semibold text-[#0F172A]">
-                            Worked Solution &amp; Assessment:
+                            Worked Answer, Logic &amp; Assessment:
                           </strong>{' '}
                           Solve accurately to earn{' '}
                           <span className="font-medium text-[#15803D]">
@@ -266,7 +266,7 @@ export function TopBar({
                           <span className="font-medium text-[#0F172A]">
                             Developing
                           </span>{' '}
-                          (1+ hints). Click <em>Show Solution</em> anytime to inspect the worked trace.
+                          (1+ hints). If still unresolved after Turn 3 and your hints, the complete worked answer, logic, and interactive trace unlock automatically.
                         </span>
                       </li>
                     </ol>

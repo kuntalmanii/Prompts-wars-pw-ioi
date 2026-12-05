@@ -52,7 +52,7 @@ function buildDomainVocabRegex(problem: PracticeProblem): RegExp {
     .join('|');
 
   const regex = new RegExp(
-    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|linear|scan|scanning|sequential|sequentially|one\\s+by\\s+one|1[- ]based|1[- ]indexed|confused|stuck|idk|not\\s+sure|don['’]t\\s+know|what\\s+next|samajh|kya|kaise|pehle|aage|batao|madhy|o\\(log)\\b|(?:खोज|सीमा|मध्य|समझ|नहीं|कदम|बताइए|തിര|മധ്യ|സൂചിക|പരിധി|കണ്ടെത്ത|മനസ്സിലാ|അറിയില്ല|தேடு|நடு|எல்லை|குறியீடு|புரியவில்லை|தெரியவில்லை)|${numberMatchers})`,
+    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|linear|scan|scanning|sequential|sequentially|one\\s+by\\s+one|1[- ]based|1[- ]indexed|confused|stuck|idk|not\\s+sure|don['’]t\\s+know|do\\s+not\\s+know|no\\s+idea|cannot\\s+get\\s+it|what\\s+next|samajh|kya|kaise|pehle|aage|batao|madhy|o\\(log)\\b|(?:खोज|सीमा|मध्य|समझ|नहीं|कदम|बताइए|തിര|മധ്യ|സൂചിക|പരിധി|കണ്ടെത്ത|മനസ്സിലാ|അറിയില്ല|தேடு|நடு|எல்லை|குறியீடு|புரியவில்லை|தெரியவில்லை)|${numberMatchers})`,
     'i',
   );
 
@@ -578,21 +578,21 @@ export function evaluateWithFallback(
   } else if (constraints.currentTurn === 2) {
     suggestedAction = state.hintCount === 0 ? 'hint_1' : 'hint_2';
   } else {
-    suggestedAction = 'redirect';
+    suggestedAction = 'reveal_solution';
   }
 
-  const turn3NoRevealIntroByLang: Record<TutorLanguage, string> = {
-    en: 'This 3-turn practice run has ended without revealing the solution so you can still work through the missing steps yourself.',
-    hi: 'यह 3-टर्न अभ्यास बिना अंतिम समाधान दिखाए समाप्त हो गया है ताकि आप स्वयं शेष चरण हल कर सकें।',
+  const turn3RevealIntroByLang: Record<TutorLanguage, string> = {
+    en: 'Turn 3 limit reached. Here is the complete worked Binary Search answer and logic:',
+    hi: '3 टर्न पूरे हो गए। यहाँ पूरा Binary Search उत्तर और तर्क दिया गया है:',
     hinglish:
-      'Yeh 3-turn practice run bina final solution dikhaye end ho gaya hai taaki aap missing steps khud solve kar sakein.',
-    ml: 'ഈ 3-ടേൺ പരിശീലനം അന്തിമ ഉത്തരം വെളിപ്പെടുത്താതെ അവസാനിച്ചു, അതിനാൽ ബാക്കിയുള്ള ഘട്ടങ്ങൾ നിങ്ങൾക്ക് സ്വയം കണ്ടെത്താം.',
-    ta: 'இந்த 3-டர்ன் பயிற்சி இறுதித் தீர்வை வெளிப்படுத்தாமல் முடிந்தது; மீதமுள்ள படிகளை நீங்களே முயன்று பார்க்கலாம்.',
+      '3 turns poore ho gaye. Yahan poora worked Binary Search answer aur logic diya gaya hai:',
+    ml: '3 ടേണുകൾ പൂർത്തിയായി. പൂർണ്ണമായ Binary Search ഉത്തരവും യുക്തിയും ഇതാ:',
+    ta: '3 டர்ன்கள் முடிந்தன. முழுமையான Binary Search விடையும் தர்க்கமும் இதோ:',
   };
 
   const reply =
     constraints.currentTurn >= 3
-      ? turn3NoRevealIntroByLang[language]
+      ? turn3RevealIntroByLang[language]
       : buildDeterministicHint({
           action: suggestedAction as 'clarification' | 'hint_1' | 'hint_2',
           analysis,

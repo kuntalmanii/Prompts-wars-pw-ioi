@@ -57,14 +57,24 @@ export function buildRevealExplanation(params: {
 }): string {
   const { analysis, misconception, language } = params;
   const formattedTrace = formatReferenceSolution(analysis.trace);
+  const maxIdx = Math.max(0, analysis.trace.iterations[0]?.high ?? 0);
+  const target = analysis.trace.target;
 
   const introByLang: Record<TutorLanguage, string> = {
-    en: 'Here is the complete worked Binary Search trace so you can review each boundary update step by step:',
-    hi: 'यहाँ पूरा Binary Search ट्रेस दिया गया है ताकि आप हर सीमा अपडेट चरणबद्ध तरीके से देख सकें:',
+    en: 'Here is the complete worked Binary Search answer and step-by-step logic:',
+    hi: 'यहाँ पूरा Binary Search उत्तर और चरणबद्ध तर्क (logic) दिया गया है:',
     hinglish:
-      'Yahan poora worked Binary Search trace hai taaki aap har boundary update step-by-step dekh sakein:',
-    ml: 'ഓരോ boundary update-ഉം ഘട്ടം ഘട്ടമായി പരിശോധിക്കാൻ പൂർണ്ണമായ Binary Search trace ഇതാ:',
-    ta: 'ஒவ்வொரு boundary update-ஐயும் படிப்படியாகப் பார்க்க முழுமையான Binary Search trace இதோ:',
+      'Yahan poora worked Binary Search answer aur step-by-step logic diya gaya hai:',
+    ml: 'പൂർണ്ണമായ Binary Search ഉത്തരവും ഘട്ടം ഘട്ടമായുള്ള യുക്തിയും (logic) ഇതാ:',
+    ta: 'முழுமையான Binary Search விடையும் படிப்படியான தர்க்கமும் (logic) இதோ:',
+  };
+
+  const logicByLang: Record<TutorLanguage, string> = {
+    en: `Logic: Start with 0-indexed bounds \`low = 0\` and \`high = ${maxIdx}\`. On each step while \`low <= high\`, inspect \`mid = floor((low + high) / 2)\`: if \`array[mid] === ${target}\`, stop (target found); if \`array[mid] < ${target}\`, discard the left half via \`low = mid + 1\`; if \`array[mid] > ${target}\`, discard the right half via \`high = mid - 1\`.`,
+    hi: `तर्क (Logic): 0-indexed क्रमबद्ध सारणी में \`low = 0\` और \`high = ${maxIdx}\` से शुरू करें। जब तक \`low <= high\` है, \`mid = floor((low + high) / 2)\` जाँचें: यदि \`array[mid] === ${target}\` तो लक्ष्य मिल गया; यदि \`array[mid] < ${target}\` तो बायाँ हिस्सा छोड़कर \`low = mid + 1\`; यदि \`array[mid] > ${target}\` तो दायाँ हिस्सा छोड़कर \`high = mid - 1\` करें।`,
+    hinglish: `Logic: Sorted 0-indexed array mein \`low = 0\` aur \`high = ${maxIdx}\` se start karein. Jab tak \`low <= high\` ho, \`mid = floor((low + high) / 2)\` check karein: agar \`array[mid] === ${target}\` toh target mil gaya; agar \`array[mid] < ${target}\` toh left half chhod kar \`low = mid + 1\`; agar \`array[mid] > ${target}\` toh right half chhod kar \`high = mid - 1\` set karein.`,
+    ml: `യുക്തി (Logic): 0-indexed sorted array-യിൽ \`low = 0\`, \`high = ${maxIdx}\` എന്നിവയിൽ തുടങ്ങുക. \`low <= high\` ആയിരിക്കുമ്പോൾ \`mid = floor((low + high) / 2)\` പരിശോധിക്കുക: \`array[mid] === ${target}\` എങ്കിൽ കണ്ടെത്തി; \`array[mid] < ${target}\` എങ്കിൽ ഇടതു പകുതി ഒഴിവാക്കി \`low = mid + 1\`; \`array[mid] > ${target}\` എങ്കിൽ വലതു പകുതി ഒഴിവാക്കി \`high = mid - 1\` ആക്കുക.`,
+    ta: `தர்க்கம் (Logic): 0-indexed sorted array-இல் \`low = 0\`, \`high = ${maxIdx}\` உடன் தொடங்குங்கள். \`low <= high\` உள்ளவரை \`mid = floor((low + high) / 2)\` சோதிக்கவும்: \`array[mid] === ${target}\` எனில் கிடைத்தது; \`array[mid] < ${target}\` எனில் இடது பாதியை நீக்கி \`low = mid + 1\`; \`array[mid] > ${target}\` எனில் வலது பாதியை நீக்கி \`high = mid - 1\` என மாற்றவும்.`,
   };
 
   let gapNote: string;
@@ -92,7 +102,7 @@ export function buildRevealExplanation(params: {
     gapNote = reviewByLang[language];
   }
 
-  return `${introByLang[language]}\n\n${formattedTrace}\n\n${gapNote}`;
+  return `${introByLang[language]}\n\n${logicByLang[language]}\n\n${formattedTrace}\n\n${gapNote}`;
 }
 
 export function buildTurnLimitNoRevealReply(params: {

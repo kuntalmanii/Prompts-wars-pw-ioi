@@ -10,7 +10,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { Check, Eye, Mic, MicOff, RotateCcw, Send } from 'lucide-react';
+import { Check, Mic, MicOff, RotateCcw, Send } from 'lucide-react';
 import type { PracticeProblem, TutorLanguage } from '@/shared/types';
 import { SampleInputsPopover } from './SampleInputsPopover';
 import { TraceBuilderForm, type BuilderRow } from './TraceBuilderForm';
@@ -27,7 +27,6 @@ interface TraceInputDockProps {
   isSubmitting: boolean;
   focusInputTrigger: number;
   onSubmitAttempt: (message: string) => Promise<boolean>;
-  onShowSolution: () => Promise<void>;
   onStartNewRun?: () => void;
 }
 
@@ -103,7 +102,6 @@ export function TraceInputDock({
   isSubmitting,
   focusInputTrigger,
   onSubmitAttempt,
-  onShowSolution,
   onStartNewRun,
 }: TraceInputDockProps) {
   const [mode, setMode] = useState<InputMode>('freeform');
@@ -468,22 +466,10 @@ export function TraceInputDock({
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void onShowSolution()}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Show Solution</span>
-              </button>
-
-              <SampleInputsPopover
-                disabled={isBusy}
-                onSelectSample={handleSelectSampleInput}
-              />
-            </div>
+            <SampleInputsPopover
+              disabled={isBusy}
+              onSelectSample={handleSelectSampleInput}
+            />
 
             <button
               type="submit"

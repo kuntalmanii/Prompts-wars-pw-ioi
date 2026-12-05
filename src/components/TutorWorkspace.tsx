@@ -42,7 +42,6 @@ interface TutorWorkspaceProps {
   aiConfigured?: boolean | null;
   onDismissError: () => void;
   onSubmitAttempt: (message: string) => Promise<boolean>;
-  onShowSolution: () => Promise<void>;
   onStartNewRun: () => Promise<void>;
   onSummaryCopied?: () => void;
 }
@@ -197,7 +196,6 @@ export function TutorWorkspace({
   aiConfigured = null,
   onDismissError,
   onSubmitAttempt,
-  onShowSolution,
   onStartNewRun,
   onSummaryCopied,
 }: TutorWorkspaceProps) {
@@ -432,7 +430,6 @@ export function TutorWorkspace({
         isSubmitting={isSubmitting}
         focusInputTrigger={focusInputTrigger}
         onSubmitAttempt={onSubmitAttempt}
-        onShowSolution={onShowSolution}
         onStartNewRun={() => void onStartNewRun()}
       />
     </section>
