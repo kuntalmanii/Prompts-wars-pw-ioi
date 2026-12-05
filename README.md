@@ -125,8 +125,8 @@ A Socratic AI learning companion built for **"The AI Learning Companion — Teac
 | **Turn Cap (`maxTurns: 3`)** | `turnCount` starts at `0` and increments by `1` on every submitted turn (including empty, off-topic, prompt injection, and Show Solution). Any request when `status === 'completed'` or `turnCount >= 3` is rejected with HTTP `409`. |
 | **Hint Cap (`maxHints: 2`)** | At most 2 progressive hints (`hint_1`, `hint_2`) per run. Empty inputs, off-topic replies, and prompt injections return `redirect` and never increment `hintCount`. |
 | **Clarification Rule** | At most 1 leak-free neutral `clarification` is permitted on Turn 1 (`hintCount` stays `0`). Turn 2 strictly forbids clarification: if `hintCount === 0`, Turn 2 forces `hint_1` (max 1 hint total if Turn 1 used clarification); if `hintCount === 1`, Turn 2 forces `hint_2`. |
-| **Turn 3 Auto-Reveal** | Any unresolved Turn 3 (`incorrect`, `partial`, `empty`, `off_topic`, or `prompt_injection`) automatically reveals the worked reference trace and ends the run. |
-| **Understanding Labels** | **Demonstrated Understanding** (solved with `0` hints, even if 1 clarification was used) · **Developing** (solved after `1` or `2` hints) · **Getting Started** (solution revealed via Show Solution or Turn 3 exhaustion). Zero arbitrary mastery percentages are used. |
+| **Turn 3 Wrap-Up (No Auto-Reveal)** | Any unresolved Turn 3 (`incorrect`, `partial`, `empty`, `off_topic`, or `prompt_injection`) closes the run without revealing the final solution or worked trace. |
+| **Understanding Labels** | **Demonstrated Understanding** (solved with `0` hints, even if 1 clarification was used) · **Developing** (solved after `1` or `2` hints) · **Getting Started** (exhausted 3 turns without solving, or opted into Show Solution). Zero arbitrary mastery percentages are used. |
 | **Non-Spoiler Visual Tracer** | `VisualBinarySearchTracer` (`src/components/VisualBinarySearchTracer.tsx`) receives trace steps from the server **only** after `status === 'completed'` (`state.summary.referenceSolution`). |
 
 ---

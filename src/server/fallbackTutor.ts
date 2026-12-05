@@ -578,20 +578,21 @@ export function evaluateWithFallback(
   } else if (constraints.currentTurn === 2) {
     suggestedAction = state.hintCount === 0 ? 'hint_1' : 'hint_2';
   } else {
-    suggestedAction = 'reveal_solution';
+    suggestedAction = 'redirect';
   }
 
-  const turn3RevealIntroByLang: Record<TutorLanguage, string> = {
-    en: 'We have reached the end of this 3-turn practice run, so here is the full worked Binary Search trace.',
-    hi: 'हम इस 3-टर्न अभ्यास के अंत पर पहुँच गए हैं, इसलिए यहाँ पूरा Binary Search ट्रेस दिया गया है।',
-    hinglish: 'Hum is 3-turn practice run ke end par aa gaye hain, toh yahan poora worked Binary Search trace hai.',
-    ml: 'നമ്മൾ ഈ 3-ടേൺ പരിശീലനത്തിന്റെ അവസാനത്തിൽ എത്തി, അതിനാൽ പൂർണ്ണമായ Binary Search trace ഇതാ.',
-    ta: 'நாம் இந்த 3-டர்ன் பயிற்சியின் இறுதிக்கு வந்துவிட்டோம், எனவே முழுமையான Binary Search trace இதோ.',
+  const turn3NoRevealIntroByLang: Record<TutorLanguage, string> = {
+    en: 'This 3-turn practice run has ended without revealing the solution so you can still work through the missing steps yourself.',
+    hi: 'यह 3-टर्न अभ्यास बिना अंतिम समाधान दिखाए समाप्त हो गया है ताकि आप स्वयं शेष चरण हल कर सकें।',
+    hinglish:
+      'Yeh 3-turn practice run bina final solution dikhaye end ho gaya hai taaki aap missing steps khud solve kar sakein.',
+    ml: 'ഈ 3-ടേൺ പരിശീലനം അന്തിമ ഉത്തരം വെളിപ്പെടുത്താതെ അവസാനിച്ചു, അതിനാൽ ബാക്കിയുള്ള ഘട്ടങ്ങൾ നിങ്ങൾക്ക് സ്വയം കണ്ടെത്താം.',
+    ta: 'இந்த 3-டர்ன் பயிற்சி இறுதித் தீர்வை வெளிப்படுத்தாமல் முடிந்தது; மீதமுள்ள படிகளை நீங்களே முயன்று பார்க்கலாம்.',
   };
 
   const reply =
-    suggestedAction === 'reveal_solution'
-      ? turn3RevealIntroByLang[language]
+    constraints.currentTurn >= 3
+      ? turn3NoRevealIntroByLang[language]
       : buildDeterministicHint({
           action: suggestedAction as 'clarification' | 'hint_1' | 'hint_2',
           analysis,

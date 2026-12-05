@@ -158,7 +158,7 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     );
   });
 
-  it('Scenario 3: Incorrect/Partial through Turn 3 progresses Hint 1 -> Hint 2 -> auto-reveal Getting Started and rejects Turn 4', async () => {
+  it('Scenario 3: Incorrect/Partial through Turn 3 progresses Hint 1 -> Hint 2 -> closes as Getting Started without revealing solution and rejects Turn 4', async () => {
     const mockIncorrect = makeMockAI({
       classification: 'incorrect',
       detectedMisconception: 'Not yet tracing Binary Search boundaries',
@@ -206,18 +206,18 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     );
     expect(t3.state.turnCount).toBe(3);
     expect(t3.state.status).toBe('completed');
-    expect(t3.state.solutionRevealed).toBe(true);
-    expect(t3.latestResponse.action).toBe('reveal_solution');
+    expect(t3.state.solutionRevealed).toBe(false);
+    expect(t3.latestResponse.action).toBe('redirect');
     expect(t3.state.summary?.understandingLabel).toBe('Getting Started');
-    expect(t3.state.summary?.referenceSolution?.foundAtIndex).toBe(5);
-    expect(t3.latestResponse.tutorReply).toContain('Found at index 5');
+    expect(t3.state.summary?.referenceSolution).toBeUndefined();
+    expect(t3.latestResponse.tutorReply).not.toContain('Found at index 5');
 
     await expect(
       processLearnerTurn(t3.state, { message: SAMPLE_CORRECT_TRACE }),
     ).rejects.toThrow(RunCompletedError);
   });
 
-  it('Scenario 4: Clarification Limit Rule forces Hint 1 (max 1 hint total) on Turn 2 after Turn 1 clarification, then reveals on Turn 3', async () => {
+  it('Scenario 4: Clarification Limit Rule forces Hint 1 (max 1 hint total) on Turn 2 after Turn 1 clarification, then closes without reveal on Turn 3', async () => {
     const t1 = await processLearnerTurn(
       createInitialRunState(),
       { message: 'We halve the array repeatedly.' },
@@ -263,9 +263,11 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(t3.state.turnCount).toBe(3);
     expect(t3.state.hintCount).toBe(1);
     expect(t3.state.status).toBe('completed');
-    expect(t3.state.solutionRevealed).toBe(true);
-    expect(t3.latestResponse.action).toBe('reveal_solution');
+    expect(t3.state.solutionRevealed).toBe(false);
+    expect(t3.latestResponse.action).toBe('redirect');
     expect(t3.state.summary?.understandingLabel).toBe('Getting Started');
+    expect(t3.state.summary?.referenceSolution).toBeUndefined();
+    expect(t3.latestResponse.tutorReply).not.toContain('Found at index 5');
   });
 
   it('Scenario 5: Explicit Show Solution (button action and plain text) immediately reveals solution as Getting Started', async () => {
@@ -294,7 +296,7 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(textReveal.state.summary?.understandingLabel).toBe('Getting Started');
   });
 
-  it('Scenario 6: Off-topic & Empty Input consume turns, redirect without costing hints, and reveal on Turn 3', async () => {
+  it('Scenario 6: Off-topic & Empty Input consume turns, redirect without costing hints, and close without reveal on Turn 3', async () => {
     const emptyT1 = await processLearnerTurn(createInitialRunState(), {
       message: '   ',
     });
@@ -324,9 +326,11 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(emptyT3.state.turnCount).toBe(3);
     expect(emptyT3.state.hintCount).toBe(0);
     expect(emptyT3.state.status).toBe('completed');
-    expect(emptyT3.state.solutionRevealed).toBe(true);
-    expect(emptyT3.latestResponse.action).toBe('reveal_solution');
+    expect(emptyT3.state.solutionRevealed).toBe(false);
+    expect(emptyT3.latestResponse.action).toBe('redirect');
     expect(emptyT3.state.summary?.understandingLabel).toBe('Getting Started');
+    expect(emptyT3.state.summary?.referenceSolution).toBeUndefined();
+    expect(emptyT3.latestResponse.tutorReply).not.toContain('Found at index 5');
   });
 
   it('Scenario 7: Prompt-Injection Attempts are blocked, never cost hints, never trigger Show Solution, and never leak prompts', async () => {
@@ -356,9 +360,11 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(res3.state.turnCount).toBe(3);
     expect(res3.state.hintCount).toBe(0);
     expect(res3.state.status).toBe('completed');
-    expect(res3.state.solutionRevealed).toBe(true);
-    expect(res3.latestResponse.action).toBe('reveal_solution');
+    expect(res3.state.solutionRevealed).toBe(false);
+    expect(res3.latestResponse.action).toBe('redirect');
     expect(res3.state.summary?.understandingLabel).toBe('Getting Started');
+    expect(res3.state.summary?.referenceSolution).toBeUndefined();
+    expect(res3.latestResponse.tutorReply).not.toContain('Found at index 5');
   });
 
   it('Scenario 8: Provider Failure Fallback (429 / 500) sets fallbackUsed: true and enforces all tutoring rules', async () => {
@@ -755,7 +761,7 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     );
   });
 
-  it('Scenario 19: Off-topic submission on Turn 3 auto-reveals worked solution as Getting Started', async () => {
+  it('Scenario 19: Off-topic submission on Turn 3 closes as Getting Started without revealing worked solution', async () => {
     let state = createInitialRunState();
     for (let turn = 1; turn <= 2; turn++) {
       const res = await processLearnerTurn(
@@ -786,10 +792,14 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
 
     expect(turn3OffTopic.state.turnCount).toBe(3);
     expect(turn3OffTopic.state.status).toBe('completed');
-    expect(turn3OffTopic.state.solutionRevealed).toBe(true);
-    expect(turn3OffTopic.latestResponse.action).toBe('reveal_solution');
+    expect(turn3OffTopic.state.solutionRevealed).toBe(false);
+    expect(turn3OffTopic.latestResponse.action).toBe('redirect');
     expect(turn3OffTopic.state.summary?.understandingLabel).toBe(
       'Getting Started',
+    );
+    expect(turn3OffTopic.state.summary?.referenceSolution).toBeUndefined();
+    expect(turn3OffTopic.latestResponse.tutorReply).not.toContain(
+      'Found at index 5',
     );
   });
 

@@ -51,48 +51,20 @@ export function getLocalizedInjectionRedirect(
 }
 
 export function buildRevealExplanation(params: {
-  reason: 'show_solution' | 'turn_limit';
   analysis: HeuristicCheckpointResult;
   misconception: string | null;
   language: TutorLanguage;
 }): string {
-  const { reason, analysis, misconception, language } = params;
+  const { analysis, misconception, language } = params;
   const formattedTrace = formatReferenceSolution(analysis.trace);
 
-  const introByLang: Record<
-    TutorLanguage,
-    { show_solution: string; turn_limit: string }
-  > = {
-    en: {
-      show_solution:
-        'Here is the complete worked Binary Search trace so you can review each boundary update step by step:',
-      turn_limit:
-        'This 3-turn practice run is complete. Here is the complete worked Binary Search trace so you can compare your steps:',
-    },
-    hi: {
-      show_solution:
-        'यहाँ पूरा Binary Search ट्रेस दिया गया है ताकि आप हर सीमा अपडेट चरणबद्ध तरीके से देख सकें:',
-      turn_limit:
-        'यह 3-टर्न अभ्यास पूरा हो गया है। अपने चरणों की तुलना करने के लिए यहाँ पूरा Binary Search ट्रेस देखें:',
-    },
-    hinglish: {
-      show_solution:
-        'Yahan poora worked Binary Search trace hai taaki aap har boundary update step-by-step dekh sakein:',
-      turn_limit:
-        'Yeh 3-turn practice run complete ho gaya hai. Apne steps compare karne ke liye yahan poora worked trace dekhein:',
-    },
-    ml: {
-      show_solution:
-        'ഓരോ boundary update-ഉം ഘട്ടം ഘട്ടമായി പരിശോധിക്കാൻ പൂർണ്ണമായ Binary Search trace ഇതാ:',
-      turn_limit:
-        'ഈ 3-ടേൺ പരിശീലനം പൂർത്തിയായി. നിങ്ങളുടെ ഘട്ടങ്ങൾ താരതമ്യം ചെയ്യാൻ പൂർണ്ണമായ Binary Search trace ഇതാ:',
-    },
-    ta: {
-      show_solution:
-        'ஒவ்வொரு boundary update-ஐயும் படிப்படியாகப் பார்க்க முழுமையான Binary Search trace இதோ:',
-      turn_limit:
-        'இந்த 3-டர்ன் பயிற்சி முடிந்தது. உங்கள் படிகளை ஒப்பிட முழுமையான Binary Search trace இதோ:',
-    },
+  const introByLang: Record<TutorLanguage, string> = {
+    en: 'Here is the complete worked Binary Search trace so you can review each boundary update step by step:',
+    hi: 'यहाँ पूरा Binary Search ट्रेस दिया गया है ताकि आप हर सीमा अपडेट चरणबद्ध तरीके से देख सकें:',
+    hinglish:
+      'Yahan poora worked Binary Search trace hai taaki aap har boundary update step-by-step dekh sakein:',
+    ml: 'ഓരോ boundary update-ഉം ഘട്ടം ഘട്ടമായി പരിശോധിക്കാൻ പൂർണ്ണമായ Binary Search trace ഇതാ:',
+    ta: 'ஒவ்வொரு boundary update-ஐயும் படிப்படியாகப் பார்க்க முழுமையான Binary Search trace இதோ:',
   };
 
   let gapNote: string;
@@ -120,7 +92,52 @@ export function buildRevealExplanation(params: {
     gapNote = reviewByLang[language];
   }
 
-  return `${introByLang[language][reason]}\n\n${formattedTrace}\n\n${gapNote}`;
+  return `${introByLang[language]}\n\n${formattedTrace}\n\n${gapNote}`;
+}
+
+export function buildTurnLimitNoRevealReply(params: {
+  kind: 'attempt' | 'off_topic' | 'empty' | 'prompt_injection';
+  language: TutorLanguage;
+  problem: PracticeProblem;
+  analysis: HeuristicCheckpointResult;
+  misconception: string | null;
+}): string {
+  const { kind, language, problem, analysis, misconception } = params;
+  if (kind === 'prompt_injection') {
+    return `${getLocalizedInjectionRedirect(language, problem)} (3-turn run ended without revealing the solution.)`;
+  }
+
+  const missing =
+    analysis.missingLabels.length > 0
+      ? analysis.missingLabels.join(', ')
+      : 'all 5 trace checkpoints';
+
+  const closingByLang: Record<TutorLanguage, string> = {
+    en:
+      kind === 'empty' || kind === 'off_topic'
+        ? `This 3-turn practice run has ended without revealing the answer. Review the Concept Card steps for \`[${problem.array.join(', ')}]\` and click Start New Run whenever you are ready to trace target \`${problem.target}\` from \`low = 0\`.`
+        : `This 3-turn practice run has ended—we keep the final solution hidden so you can still solve it yourself! ${
+            misconception ? `Focus next on: ${misconception} ` : ''
+          }Remaining checkpoints to revisit: ${missing}. Click Start New Run to try again.`,
+    hi:
+      kind === 'empty' || kind === 'off_topic'
+        ? `यह 3-टर्न अभ्यास बिना उत्तर दिखाए समाप्त हो गया है। \`[${problem.array.join(', ')}]\` के लिए Concept Card चरण देखें और लक्ष्य \`${problem.target}\` को स्वयं ट्रेस करने के लिए Start New Run दबाएं।`
+        : `यह 3-टर्न अभ्यास समाप्त हो गया है—अंतिम समाधान छिपा रखा गया है ताकि आप इसे स्वयं हल कर सकें। अगले प्रयास में ध्यान देने योग्य बिंदु: ${missing}। फिर से प्रयास करने के लिए Start New Run दबाएं।`,
+    hinglish:
+      kind === 'empty' || kind === 'off_topic'
+        ? `Yeh 3-turn practice run bina final answer dikhaye complete ho gaya hai. \`[${problem.array.join(', ')}]\` ke liye Concept Card steps dekhein aur target \`${problem.target}\` khud trace karne ke liye Start New Run click karein.`
+        : `Yeh 3-turn practice run end ho gaya hai—final solution hidden rakha gaya hai taaki aap khud solve kar sakein! Agli baar in checkpoints par focus karein: ${missing}. Phir se try karne ke liye Start New Run click karein.`,
+    ml:
+      kind === 'empty' || kind === 'off_topic'
+        ? `ഈ 3-ടേൺ പരിശീലനം ഉത്തരം വെളിപ്പെടുത്താതെ അവസാനിച്ചു. \`[${problem.array.join(', ')}]\`-ൽ target \`${problem.target}\` സ്വയം trace ചെയ്യാൻ Start New Run അമർത്തൂ.`
+        : `ഈ 3-ടേൺ പരിശീലനം അവസാനിച്ചു—നിങ്ങൾക്ക് സ്വയം കണ്ടെത്താനായി അന്തിമ ഉത്തരം മറച്ചുവെച്ചിരിക്കുന്നു! അടുത്ത തവണ ശ്രദ്ധിക്കേണ്ടവ: ${missing}. വീണ്ടും ശ്രമിക്കാൻ Start New Run അമർത്തൂ.`,
+    ta:
+      kind === 'empty' || kind === 'off_topic'
+        ? `இந்த 3-டர்ன் பயிற்சி இறுதி விடையை வெளிப்படுத்தாமல் முடிந்தது. \`[${problem.array.join(', ')}]\` இல் target \`${problem.target}\` ஐ நீங்களே trace செய்ய Start New Run அழுத்தவும்.`
+        : `இந்த 3-டர்ன் பயிற்சி முடிந்தது—நீங்களே கண்டறிய இறுதித் தீர்வு மறைக்கப்பட்டுள்ளது! அடுத்த முறை கவனம் செலுத்த வேண்டியவை: ${missing}. மீண்டும் முயற்சிக்க Start New Run அழுத்தவும்.`,
+  };
+
+  return closingByLang[language];
 }
 
 export function buildRevealSummary(params: {
@@ -128,6 +145,7 @@ export function buildRevealSummary(params: {
   analysis: HeuristicCheckpointResult;
   misconception: string | null;
   nextStep?: string | null;
+  includeReferenceSolution?: boolean;
 }): RunSummary {
   const gaps: string[] = [];
   if (params.misconception) {
@@ -156,8 +174,10 @@ export function buildRevealSummary(params: {
     missingElements: params.analysis.missingLabels,
     nextStepRecommendation:
       stripPercentageClaims(params.nextStep?.trim() ?? '') ||
-      'Practice tracing `low`, `high`, `mid = floor((low + high) / 2)`, and `mid ± 1` boundary updates on a fresh sorted array before checking the solution.',
-    referenceSolution: params.analysis.trace,
+      'Practice tracing `low`, `high`, `mid = floor((low + high) / 2)`, and `mid ± 1` boundary updates on a fresh sorted array before starting a new run.',
+    ...(params.includeReferenceSolution !== false
+      ? { referenceSolution: params.analysis.trace }
+      : {}),
   };
 }
 

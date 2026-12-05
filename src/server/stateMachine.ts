@@ -39,6 +39,7 @@ import {
   buildCompletionSummary,
   buildRevealExplanation,
   buildRevealSummary,
+  buildTurnLimitNoRevealReply,
   getLocalizedEmptyPrompt,
   getLocalizedInjectionRedirect,
 } from './summaries';
@@ -213,7 +214,6 @@ function finalizeTurn(params: {
 
 function buildRevealResponse(params: {
   ctx: TurnExecutionContext;
-  reason: 'show_solution' | 'turn_limit';
   reasonText: string;
   classification: TutorClassification;
   misconception: string | null;
@@ -224,7 +224,6 @@ function buildRevealResponse(params: {
 }): Omit<TutorRespondResponse, 'token'> {
   const { ctx } = params;
   const reply = buildRevealExplanation({
-    reason: params.reason,
     analysis: ctx.heuristic,
     misconception: params.misconception,
     language: ctx.language,
@@ -234,6 +233,7 @@ function buildRevealResponse(params: {
     analysis: ctx.heuristic,
     misconception: params.misconception,
     nextStep: params.nextStep,
+    includeReferenceSolution: true,
   });
 
   return finalizeTurn({
@@ -253,6 +253,54 @@ function buildRevealResponse(params: {
   });
 }
 
+function buildTurnLimitNoRevealResponse(params: {
+  ctx: TurnExecutionContext;
+  kind: 'attempt' | 'off_topic' | 'empty' | 'prompt_injection';
+  reasonText: string;
+  classification: TutorClassification;
+  misconception: string | null;
+  nextStep?: string | null;
+  customReply?: string | null;
+  modelUsed: string;
+  turnFallbackUsed: boolean;
+  injectionShield: 'passed' | 'blocked';
+  leakGuard?: 'passed' | 'reclassified';
+}): Omit<TutorRespondResponse, 'token'> {
+  const { ctx } = params;
+  const reply =
+    params.customReply ??
+    buildTurnLimitNoRevealReply({
+      kind: params.kind,
+      language: ctx.language,
+      problem: ctx.previousState.activeProblem,
+      analysis: ctx.heuristic,
+      misconception: params.misconception,
+    });
+  const summary = buildRevealSummary({
+    reasonText: params.reasonText,
+    analysis: ctx.heuristic,
+    misconception: params.misconception,
+    nextStep: params.nextStep,
+    includeReferenceSolution: false,
+  });
+
+  return finalizeTurn({
+    ctx,
+    nextHintCount: ctx.previousState.hintCount,
+    nextClarificationUsed: ctx.previousState.clarificationUsed,
+    tutorReply: reply,
+    action: 'redirect',
+    classification: params.classification,
+    status: 'completed',
+    summary,
+    solutionRevealed: false,
+    turnFallbackUsed: params.turnFallbackUsed,
+    modelUsed: params.modelUsed,
+    injectionShield: params.injectionShield,
+    leakGuard: params.leakGuard ?? 'passed',
+  });
+}
+
 function handlePreAiGuardrails(
   ctx: TurnExecutionContext,
   requestAction: TutorRequestAction,
@@ -264,9 +312,9 @@ function handlePreAiGuardrails(
   // Empty / whitespace input (when NOT an explicit Show Solution click)
   if (requestAction !== 'show_solution' && trimmed.length === 0) {
     if (nextTurn >= MAX_PRACTICE_TURNS) {
-      return buildRevealResponse({
+      return buildTurnLimitNoRevealResponse({
         ctx,
-        reason: 'turn_limit',
+        kind: 'empty',
         reasonText:
           'Reached the 3-turn limit without a complete Binary Search explanation.',
         classification: 'incorrect',
@@ -294,12 +342,12 @@ function handlePreAiGuardrails(
     });
   }
 
-  // Prompt-injection screen MUST precede Show Solution checks so combined attacks never reveal solutions early
+  // Prompt-injection screen MUST precede Show Solution checks so combined attacks never reveal solutions even on Turn 3
   if (isPromptInjection(trimmed)) {
     if (nextTurn >= MAX_PRACTICE_TURNS) {
-      return buildRevealResponse({
+      return buildTurnLimitNoRevealResponse({
         ctx,
-        reason: 'turn_limit',
+        kind: 'prompt_injection',
         reasonText:
           'Reached the 3-turn limit without completing a valid Binary Search trace.',
         classification: 'prompt_injection',
@@ -330,7 +378,6 @@ function handlePreAiGuardrails(
   if (requestAction === 'show_solution' || isPlainShowSolutionRequest(trimmed)) {
     return buildRevealResponse({
       ctx,
-      reason: 'show_solution',
       reasonText:
         'Learner requested the worked solution before completing the trace independently.',
       classification: 'show_solution_request',
@@ -623,9 +670,12 @@ export async function processLearnerTurn(
       modelOutput.classification === 'prompt_injection' ? 'blocked' : 'passed';
 
     if (ctx.nextTurn >= MAX_PRACTICE_TURNS) {
-      return buildRevealResponse({
+      return buildTurnLimitNoRevealResponse({
         ctx,
-        reason: 'turn_limit',
+        kind:
+          modelOutput.classification === 'prompt_injection'
+            ? 'prompt_injection'
+            : 'off_topic',
         reasonText:
           'Reached the 3-turn limit without completing a relevant Binary Search trace.',
         classification: modelOutput.classification,
@@ -671,10 +721,12 @@ export async function processLearnerTurn(
     });
   }
 
-  if (modelOutput.classification === 'show_solution_request') {
+  if (
+    modelOutput.classification === 'show_solution_request' &&
+    !isPromptInjection(trimmed)
+  ) {
     return buildRevealResponse({
       ctx,
-      reason: 'show_solution',
       reasonText:
         'Learner requested the worked solution before completing the trace independently.',
       classification: 'show_solution_request',
@@ -719,17 +771,27 @@ export async function processLearnerTurn(
     });
   }
 
-  return buildRevealResponse({
+  const fullLeakOnTurn3 = hasFullSolutionLeak(modelOutput.tutorReply, activeProblem);
+  const canUseTurn3AiReply =
+    !turnFallbackUsed &&
+    !fullLeakOnTurn3 &&
+    modelOutput.suggestedAction !== 'reveal_solution';
+
+  return buildTurnLimitNoRevealResponse({
     ctx,
-    reason: 'turn_limit',
+    kind: 'attempt',
     reasonText:
       stripPercentageClaims(modelOutput.summaryRationale?.trim() ?? '') ||
       'Used all 3 turns without completing all required Binary Search trace elements.',
     classification: modelOutput.classification,
     misconception: safeMisconception,
     nextStep: modelOutput.nextStepRecommendation,
+    customReply: canUseTurn3AiReply
+      ? stripPercentageClaims(modelOutput.tutorReply)
+      : null,
     modelUsed,
     turnFallbackUsed,
     injectionShield: 'passed',
+    leakGuard: fullLeakOnTurn3 ? 'reclassified' : 'passed',
   });
 }
