@@ -1,0 +1,102 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { logServerEvent } from '@/server/logger';
+import {
+  checkSlidingWindowRateLimit,
+  extractClientIp,
+} from '@/server/rateLimit';
+import { SessionTokenError, signState, verifyState } from '@/server/sessionToken';
+import { processLearnerTurn, RunCompletedError } from '@/server/stateMachine';
+import type { ApiErrorResponse, TutorRespondResponse } from '@/shared/types';
+
+const TutorRespondBodySchema = z
+  .object({
+    token: z.string().min(1, 'Session token is required.'),
+    message: z
+      .string()
+      .max(2000, 'Message exceeds the 2000-character limit.')
+      .optional()
+      .default(''),
+    action: z.enum(['submit', 'show_solution']).optional().default('submit'),
+    language: z.enum(['en', 'hi', 'hinglish']).optional().default('en'),
+  })
+  .strict();
+
+export async function POST(request: Request): Promise<NextResponse> {
+  try {
+    const clientIp = extractClientIp(request);
+    const rate = checkSlidingWindowRateLimit(clientIp);
+    if (!rate.allowed) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Rate limit exceeded. Please wait briefly before submitting again.',
+        code: 'RATE_LIMITED',
+      };
+      return NextResponse.json(errorBody, {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+      });
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      const errorBody: ApiErrorResponse = {
+        error: 'Malformed JSON in request body.',
+        code: 'INVALID_REQUEST',
+      };
+      return NextResponse.json(errorBody, { status: 400 });
+    }
+
+    const parsed = TutorRespondBodySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Invalid request payload.',
+        code: 'INVALID_REQUEST',
+        details: parsed.error.issues.map((i) => i.message).join('; '),
+      };
+      return NextResponse.json(errorBody, { status: 400 });
+    }
+
+    const state = verifyState(parsed.data.token);
+    const result = await processLearnerTurn(state, {
+      message: parsed.data.message,
+      action: parsed.data.action,
+      language: parsed.data.language,
+    });
+
+    const nextToken = signState(result.state);
+    const responseBody: TutorRespondResponse = {
+      ...result,
+      token: nextToken,
+    };
+
+    return NextResponse.json(responseBody, { status: 200 });
+  } catch (err) {
+    if (err instanceof SessionTokenError) {
+      const errorBody: ApiErrorResponse = {
+        error: err.message,
+        code: 'INVALID_SESSION',
+      };
+      return NextResponse.json(errorBody, { status: 401 });
+    }
+
+    if (err instanceof RunCompletedError) {
+      const errorBody: ApiErrorResponse = {
+        error: err.message,
+        code: 'RUN_ALREADY_COMPLETED',
+      };
+      return NextResponse.json(errorBody, { status: 409 });
+    }
+
+    logServerEvent('error', 'tutor_respond_unexpected_error', {
+      errorName: err instanceof Error ? err.name : 'UnknownError',
+    });
+
+    const errorBody: ApiErrorResponse = {
+      error: 'Unable to process learner response.',
+      code: 'INTERNAL_ERROR',
+    };
+    return NextResponse.json(errorBody, { status: 500 });
+  }
+}

@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --canvas: #f7f8f5;
+  --surface: #ffffff;
+  --hairline: #e2e8f0;
+  --ink: #0f172a;
+  --slate-muted: #475569;
+  --accent-lime: #84cc16;
+  --accent-emerald: #15803d;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-hairline: var(--hairline);
+  --color-ink: var(--ink);
+  --color-slate-muted: var(--slate-muted);
+  --color-accent-lime: var(--accent-lime);
+  --color-accent-emerald: var(--accent-emerald);
+  --font-sans: var(--font-sans-ui), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono-code), ui-monospace, SFMono-Regular, monospace;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+}
+
+/* Accessible high-contrast keyboard focus rings */
+:where(a, button, summary, textarea, input, select):focus-visible {
+  outline: 2px solid #15803d;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> modal scroll containment & backdrop */
+dialog.editorial-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.editorial-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(2px);
+}
+
+/* Native <details> accordion styling and smooth disclosure animation */
+.editorial-accordion summary {
+  list-style: none;
+}
+
+.editorial-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.editorial-accordion details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.editorial-accordion details:not([open])::details-content {
+  block-size: 0;
+}
+
+.editorial-accordion .accordion-chevron {
+  transform: rotate(-90deg);
+}
+
+.editorial-accordion details[open] .accordion-chevron {
+  transform: rotate(0deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .editorial-accordion details::details-content {
+    transition: block-size 0.25s ease-out, content-visibility 0.25s ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .editorial-accordion .accordion-chevron {
+    transition: transform 0.2s ease-out;
+  }
+}
+
+/* Auto-growing textarea with progressive enhancement + fallback mirror */
+.auto-grow-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 4.5rem;
+  max-block-size: 9.5rem;
+}
+
+@supports not (field-sizing: content) {
+  .growable-textarea-wrap {
+    display: grid;
+  }
+
+  .growable-textarea-wrap::after,
+  .growable-textarea-wrap > textarea {
+    grid-area: 1 / 1 / 2 / 2;
+    font: inherit;
+    line-height: inherit;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .growable-textarea-wrap::after {
+    content: attr(data-replicated-value) " ";
+    white-space: pre-wrap;
+    word-break: break-word;
+    visibility: hidden;
+    border: 1px solid transparent;
+    min-block-size: 4.5rem;
+    max-block-size: 9.5rem;
+  }
+
+  .growable-textarea-wrap > textarea {
+    resize: none;
+    overflow-y: auto;
+  }
+}
