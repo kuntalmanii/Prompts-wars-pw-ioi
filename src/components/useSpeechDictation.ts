@@ -116,8 +116,14 @@ export function useSpeechDictation(options: {
       const recognition = new SpeechCtor();
       recognition.continuous = true;
       recognition.interimResults = false;
-      recognition.lang =
-        language === 'hi' ? 'hi-IN' : language === 'hinglish' ? 'en-IN' : 'en-US';
+      const speechLocaleMap: Record<TutorLanguage, string> = {
+        en: 'en-US',
+        hi: 'hi-IN',
+        hinglish: 'en-IN',
+        ml: 'ml-IN',
+        ta: 'ta-IN',
+      };
+      recognition.lang = speechLocaleMap[language];
 
       recognition.onresult = (event) => {
         let chunk = '';

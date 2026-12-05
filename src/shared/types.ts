@@ -1,7 +1,7 @@
 export const MAX_PRACTICE_TURNS = 3 as const;
 export const MAX_HINTS = 2 as const;
 
-export type TutorLanguage = 'en' | 'hi' | 'hinglish';
+export type TutorLanguage = 'en' | 'hi' | 'hinglish' | 'ml' | 'ta';
 
 export type UnderstandingLabel =
   | 'Demonstrated Understanding'

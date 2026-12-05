@@ -137,6 +137,24 @@ export function TraceInputDock({
       onTranscriptChunk: appendDictation,
     });
 
+  const hasBuilderInput = useMemo(
+    () =>
+      Boolean(
+        initialLow.trim() ||
+          initialHigh.trim() ||
+          isNotFound ||
+          finalIndex.trim() ||
+          inspectedCount.trim() ||
+          rows.some(
+            (row) => row.mid.trim() || row.midValue.trim() || row.decision.trim(),
+          ),
+      ),
+    [initialLow, initialHigh, isNotFound, finalIndex, inspectedCount, rows],
+  );
+
+  const hasSubmitInput =
+    mode === 'freeform' ? inputValue.trim().length > 0 : hasBuilderInput;
+
   const completeness = useMemo(
     () =>
       COMPLETENESS_CHECKS.map((item) => ({
@@ -171,7 +189,7 @@ export function TraceInputDock({
   }
 
   async function submitCurrentInput() {
-    if (isBusy || isCompleted) return;
+    if (isBusy || isCompleted || !hasSubmitInput) return;
     if (isListening) stopDictation();
 
     if (mode === 'freeform') {
@@ -290,7 +308,11 @@ export function TraceInputDock({
                     ? 'हिन्दी · '
                     : language === 'hinglish'
                       ? 'Hinglish · '
-                      : ''
+                      : language === 'ml'
+                        ? 'മലയാളം · '
+                        : language === 'ta'
+                          ? 'தமிழ் · '
+                          : ''
                 }Cmd/Ctrl + Enter`
               : 'Guided builder formats your trace on submit'}
         </span>
@@ -465,8 +487,8 @@ export function TraceInputDock({
 
             <button
               type="submit"
-              disabled={isBusy}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#15803D] px-4 py-2 text-xs font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isBusy || !hasSubmitInput}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#15803D] px-4 py-2 text-xs font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#15803D]"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isSubmitting ? 'Evaluating…' : 'Submit Attempt'}</span>

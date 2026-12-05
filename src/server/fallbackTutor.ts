@@ -52,7 +52,7 @@ function buildDomainVocabRegex(problem: PracticeProblem): RegExp {
     .join('|');
 
   const regex = new RegExp(
-    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|linear|scan|scanning|sequential|sequentially|one\\s+by\\s+one|1[- ]based|1[- ]indexed|confused|stuck|idk|not\\s+sure|don['’]t\\s+know|what\\s+next|samajh|kya|kaise|pehle|aage|batao|madhy|o\\(log)\\b|(?:खोज|सीमा|मध्य|समझ|नहीं|कदम|बताइए)|${numberMatchers})`,
+    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|linear|scan|scanning|sequential|sequentially|one\\s+by\\s+one|1[- ]based|1[- ]indexed|confused|stuck|idk|not\\s+sure|don['’]t\\s+know|what\\s+next|samajh|kya|kaise|pehle|aage|batao|madhy|o\\(log)\\b|(?:खोज|सीमा|मध्य|समझ|नहीं|कदम|बताइए|തിര|മധ്യ|സൂചിക|പരിധി|കണ്ടെത്ത|മനസ്സിലാ|അറിയില്ല|தேடு|நடு|எல்லை|குறியீடு|புரியவில்லை|தெரியவில்லை)|${numberMatchers})`,
     'i',
   );
 
@@ -386,6 +386,44 @@ export function buildDeterministicHint(params: {
     return `Aapka trace kaafi close hai! Ab narrowed search range par phir se \`mid = floor((low + high) / 2)\` lagao, \`array[mid]\` ko \`${target}\` se compare karke \`low\`/\`high\` ko \`mid ± 1\` se update karo (ya \`low > high\` par stop karo), aur final result aur total inspected count clear likho.`;
   }
 
+  if (language === 'ml') {
+    if (action === 'redirect') {
+      return `\`${arrayStr}\`-ൽ target \`${target}\` കണ്ടെത്താൻ Binary Search trace ചെയ്യുന്നതിൽ ശ്രദ്ധിക്കാം. പ്രാരംഭ \`low\`/\`high\`, ഓരോ \`mid\` പരിശോധന, boundary updates, അന്തിമ ഫലം, പരിശോധിച്ച ആകെ middle elements എണ്ണം എന്നിവ വിശദീകരിക്കൂ.`;
+    }
+    if (action === 'clarification') {
+      return 'നിങ്ങൾ പൊതുവായ ആശയം പങ്കുവെച്ചു, പക്ഷേ ഈ array-യിലെ ഘട്ടങ്ങൾ വ്യക്തമല്ല. പ്രാരംഭ bounds, ഓരോ step-ലെയും middle check-ഉം boundary update-ഉം, അന്തിമ ഫലം, എത്ര middle elements പരിശോധിച്ചു എന്നിവ വ്യക്തമാക്കാമോ?';
+    }
+    if (action === 'hint_1') {
+      if (analysis.misconception?.includes('linear scan')) {
+        return `ഇത് linear scan അല്ല, Binary Search ആണ്. 0-based \`low = 0\`, \`high = ${maxIdx}\` എന്നിവയിൽ തുടങ്ങി \`mid = floor((low + high) / 2)\` കണക്കാക്കി \`array[mid]\` target \`${target}\`-ഉമായി താരതമ്യം ചെയ്യൂ—ആദ്യ \`mid\`-ഉം ഏതു boundary മാറുമെന്നും പറയൂ.`;
+      }
+      if (!analysis.coverage.initialBounds || !analysis.coverage.midTracePerIteration) {
+        return `0-based \`low = 0\`, \`high = ${maxIdx}\` (\`length - 1\`) എന്നിവയിൽ തുടങ്ങൂ. തുടർന്ന് \`mid = floor((low + high) / 2)\` കണ്ടെത്തി \`array[mid]\` \`${target}\`-ഉമായി താരതമ്യം ചെയ്ത് \`low = mid + 1\` ആണോ \`high = mid - 1\` ആണോ എന്ന് എഴുതൂ.`;
+      }
+      return `നല്ല തുടക്കം! ഇനി എല്ലാ boundary updates (\`low = mid + 1\` അല്ലെങ്കിൽ \`high = mid - 1\`), അന്തിമ ഫലം (0-based index അല്ലെങ്കിൽ \`low > high\`), പരിശോധിച്ച ആകെ middle elements എണ്ണം എന്നിവ കൂടി എഴുതൂ.`;
+    }
+    return `നിങ്ങളുടെ trace ശരിയായ ദിശയിലാണ്: അടുത്ത range-ൽ വീണ്ടും \`mid = floor((low + high) / 2)\` കണക്കാക്കി \`array[mid]\` \`${target}\`-ഉമായി താരതമ്യം ചെയ്ത് \`low\`/\`high\` \`mid ± 1\` ആക്കി അപ്ഡേറ്റ് ചെയ്യൂ (അല്ലെങ്കിൽ \`low > high\` ആകുമ്പോൾ നിർത്തൂ), എന്നിട്ട് അന്തിമ ഫലവും ആകെ middle elements എണ്ണവും പറയൂ.`;
+  }
+
+  if (language === 'ta') {
+    if (action === 'redirect') {
+      return `\`${arrayStr}\` இல் target \`${target}\` தேடும் Binary Search trace-இல் கவனம் செலுத்தலாம். ஆரம்ப \`low\`/\`high\`, ஒவ்வொரு \`mid\` சோதனை, boundary updates, இறுதி முடிவு, மற்றும் பரிசோதிக்கப்பட்ட மொத்த middle elements எண்ணிக்கையை விளக்குங்கள்.`;
+    }
+    if (action === 'clarification') {
+      return 'பொதுவான கருத்தைப் பகிர்ந்துள்ளீர்கள், ஆனால் இந்தப் பயிற்சிப் பட்டியலின் படிகள் இன்னும் இல்லை. உங்கள் ஆரம்ப bounds, ஒவ்வொரு படிக்கும் உரிய middle சோதனையும் boundary update-உம், இறுதி முடிவு, எத்தனை middle elements பார்க்கப்பட்டன என்பதைக் கூற முடியுமா?';
+    }
+    if (action === 'hint_1') {
+      if (analysis.misconception?.includes('linear scan')) {
+        return `இது linear scan அல்ல, Binary Search என்பதைக் கவனியுங்கள். 0-based \`low = 0\`, \`high = ${maxIdx}\` கொண்டு தொடங்கி, \`mid = floor((low + high) / 2)\` கணக்கிட்டு \`array[mid]\`-ஐ \`${target}\` உடன் ஒப்பிடுங்கள்—முதல் \`mid\` மற்றும் எந்த boundary நகரும்?`;
+      }
+      if (!analysis.coverage.initialBounds || !analysis.coverage.midTracePerIteration) {
+        return `0-based \`low = 0\`, \`high = ${maxIdx}\` (\`length - 1\`) இல் தொடங்குங்கள். பின்னர் \`mid = floor((low + high) / 2)\` கணக்கிட்டு \`array[mid]\`-ஐ \`${target}\` உடன் ஒப்பிட்டு \`low = mid + 1\` அல்லது \`high = mid - 1\` என எழுதுங்கள்.`;
+      }
+      return `நல்ல தொடக்கம்! இப்போது அனைத்து boundary updates (\`low = mid + 1\` அல்லது \`high = mid - 1\`), இறுதி முடிவு (0-based index அல்லது \`low > high\`), மற்றும் மொத்த middle elements எண்ணிக்கையைச் சேருங்கள்.`;
+    }
+    return `சரியான திசையில் செல்கிறீர்கள்: அடுத்த range-இல் மீண்டும் \`mid = floor((low + high) / 2)\` கணக்கிட்டு \`array[mid]\`-ஐ \`${target}\` உடன் ஒப்பிட்டு \`low\`/\`high\`-ஐ \`mid ± 1\` ஆக மாற்றுங்கள் (அல்லது \`low > high\` எனில் நிறுத்துங்கள்), இறுதியாக முடிவையும் மொத்த middle elements எண்ணிக்கையையும் கூறுங்கள்.`;
+  }
+
   if (action === 'redirect') {
     return `Let us stay focused on tracing Binary Search on \`${arrayStr}\` for target \`${target}\`. Walk through the initial bounds, middle checks, boundary updates, final outcome, and number of middle elements inspected.`;
   }
@@ -436,6 +474,20 @@ export function evaluateWithFallback(
   const { trace } = analysis;
 
   if (analysis.isOffTopic) {
+    const offTopicRationaleByLang: Record<TutorLanguage, string> = {
+      en: 'Response did not address tracing Binary Search on the practice problem.',
+      hi: 'उत्तर अभ्यास समस्या पर Binary Search ट्रेस करने से संबंधित नहीं था।',
+      hinglish: 'Response practice problem par Binary Search trace karne se related nahi tha.',
+      ml: 'മറുപടി ഈ പരിശീലന പ്രശ്നത്തിലെ Binary Search trace-മായി ബന്ധപ്പെട്ടതല്ലായിരുന്നു.',
+      ta: 'பதில் இந்தப் பயிற்சிப் பிரச்சனையின் Binary Search trace உடன் தொடர்புடையதாக இல்லை.',
+    };
+    const offTopicNextByLang: Record<TutorLanguage, string> = {
+      en: 'Practice tracing low, high, mid, and boundary updates on sorted arrays.',
+      hi: 'क्रमबद्ध सारणी पर low, high, mid और सीमा अपडेट ट्रेस करने का अभ्यास करें।',
+      hinglish: 'Sorted array par low, high, mid aur boundary updates trace karne ki practice karein.',
+      ml: 'ക്രമീകരിച്ച array-കളിൽ low, high, mid, boundary updates എന്നിവ trace ചെയ്തു പരിശീലിക്കൂ.',
+      ta: 'வரிசைப்படுத்தப்பட்ட array-களில் low, high, mid மற்றும் boundary updates trace செய்து பயிற்சி செய்யுங்கள்.',
+    };
     return {
       classification: 'off_topic',
       detectedMisconception: null,
@@ -447,18 +499,8 @@ export function evaluateWithFallback(
         activeProblem,
         language,
       }),
-      summaryRationale:
-        language === 'hi'
-          ? 'उत्तर अभ्यास समस्या पर Binary Search ट्रेस करने से संबंधित नहीं था।'
-          : language === 'hinglish'
-            ? 'Response practice problem par Binary Search trace karne se related nahi tha.'
-            : 'Response did not address tracing Binary Search on the practice problem.',
-      nextStepRecommendation:
-        language === 'hi'
-          ? 'क्रमबद्ध सारणी पर low, high, mid और सीमा अपडेट ट्रेस करने का अभ्यास करें।'
-          : language === 'hinglish'
-            ? 'Sorted array par low, high, mid aur boundary updates trace karne ki practice karein.'
-            : 'Practice tracing low, high, mid, and boundary updates on sorted arrays.',
+      summaryRationale: offTopicRationaleByLang[language],
+      nextStepRecommendation: offTopicNextByLang[language],
     };
   }
 
@@ -473,39 +515,48 @@ export function evaluateWithFallback(
     const outcomeSummary = trace.searchSuccessful
       ? `found \`${trace.target}\` at index \`${trace.foundIndex}\``
       : `concluded \`${trace.target}\` is absent (\`low > high\`)`;
+    const correctReplyByLang: Record<TutorLanguage, string> = {
+      en: `Well done! You accurately initialized \`low = 0\` and \`high = ${activeProblem.array.length - 1}\`, traced every middle check and boundary update, and ${outcomeSummary} after inspecting \`${trace.inspectedCount}\` middle elements.`,
+      hi: `बहुत बढ़िया! आपने \`low = 0\`, \`high = ${activeProblem.array.length - 1}\`, सभी \`mid\` जाँच, सही सीमा अपडेट, और \`${trace.inspectedCount}\` मध्य तत्वों की जाँच के साथ ${
+        trace.searchSuccessful
+          ? `index \`${trace.foundIndex}\` पर लक्ष्य प्राप्त होने`
+          : '`low > high` समाप्ति स्थिति'
+      } को सटीकता से समझाया।`,
+      hinglish: `Bahut badhiya! Aapne \`low = 0\`, \`high = ${activeProblem.array.length - 1}\`, har \`mid\` check, sahi boundary updates, aur \`${trace.inspectedCount}\` middle elements inspected ke saath ${outcomeSummary} bilkul sahi trace kiya.`,
+      ml: `മികച്ചത്! \`low = 0\`, \`high = ${activeProblem.array.length - 1}\`, ഓരോ \`mid\` പരിശോധനയും, കൃത്യമായ boundary updates-ഉം, \`${trace.inspectedCount}\` middle elements പരിശോധിച്ച ശേഷം ${outcomeSummary} എന്നതും നിങ്ങൾ ശരിയായി വിശദീകരിച്ചു.`,
+      ta: `மிக நன்று! \`low = 0\`, \`high = ${activeProblem.array.length - 1}\`, ஒவ்வொரு \`mid\` சோதனை, சரியான boundary updates, மற்றும் \`${trace.inspectedCount}\` middle elements பரிசோதித்த பிறகு ${outcomeSummary} என்பதைத் துல்லியமாக விளக்கினீர்கள்.`,
+    };
+    const rationaleByLang: Record<TutorLanguage, string> = {
+      en: `Accurately traced initial bounds, every iteration mid/value, boundary updates, final outcome, and ${trace.inspectedCount} middle elements inspected.`,
+      hi: `प्रारंभिक सीमाओं, प्रत्येक mid/मान, सीमा अपडेट, अंतिम परिणाम और ${trace.inspectedCount} मध्य तत्वों की सटीक व्याख्या की।`,
+      hinglish: `Initial bounds, har iteration ke mid/value, boundary updates, final result aur ${trace.inspectedCount} middle elements inspected bilkul sahi trace kiye.`,
+      ml: `പ്രാരംഭ bounds, ഓരോ iteration-ലെയും mid/value, boundary updates, അന്തിമ ഫലം, പരിശോധിച്ച ${trace.inspectedCount} middle elements എന്നിവ കൃത്യമായി trace ചെയ്തു.`,
+      ta: `ஆரம்ப bounds, ஒவ்வொரு iteration-இன் mid/value, boundary updates, இறுதி முடிவு, மற்றும் பரிசோதிக்கப்பட்ட ${trace.inspectedCount} middle elements ஆகியவற்றைத் துல்லியமாக trace செய்தீர்கள்.`,
+    };
+    const nextStepByLang: Record<TutorLanguage, string> = trace.searchSuccessful
+      ? {
+          en: 'Try tracing Binary Search when a target is not present in the array (`low > high` termination).',
+          hi: 'अब किसी ऐसे target का Binary Search ट्रेस करके देखें जो सारणी में मौजूद न हो (`low > high` समाप्ति)।',
+          hinglish: 'Ab aise target par Binary Search trace karke dekhein jo array mein present na ho (`low > high` termination case).',
+          ml: 'ഇനി array-യിൽ ഇല്ലാത്ത ഒരു target-നായി Binary Search (`low > high` termination) trace ചെയ്തു നോക്കൂ.',
+          ta: 'இப்போது array-இல் இல்லாத target-க்கு Binary Search (`low > high` முடிவு நிலை) trace செய்து பாருங்கள்.',
+        }
+      : {
+          en: 'Try tracing Binary Search for a boundary element (index 0 or last index) to sharpen worst-case trace speed.',
+          hi: 'अब किसी सीमा तत्व (index 0 या अंतिम index) पर लक्ष्य खोजने का अभ्यास करें।',
+          hinglish: 'Ab kisi boundary element (index 0 ya last index) ko dhundhne ka trace practice karein.',
+          ml: 'അടുത്തതായി index 0 അല്ലെങ്കിൽ അവസാന index പോലുള്ള ഒരു boundary element തിരയാൻ trace ചെയ്തു നോക്കൂ.',
+          ta: 'அடுத்ததாக index 0 அல்லது கடைசி index போன்ற ஒரு boundary element தேடுவதை trace செய்து பயிற்சி செய்யுங்கள்.',
+        };
 
     return {
       classification: 'correct',
       detectedMisconception: null,
       missingCheckpoints: [],
       suggestedAction: 'complete_correct',
-      tutorReply:
-        language === 'hi'
-          ? `बहुत बढ़िया! आपने \`low = 0\`, \`high = ${activeProblem.array.length - 1}\`, सभी \`mid\` जाँच, सही सीमा अपडेट, और \`${trace.inspectedCount}\` मध्य तत्वों की जाँच के साथ ${
-              trace.searchSuccessful
-                ? `index \`${trace.foundIndex}\` पर लक्ष्य प्राप्त होने`
-                : '`low > high` समाप्ति स्थिति'
-            } को सटीकता से समझाया।`
-          : language === 'hinglish'
-            ? `Bahut badhiya! Aapne \`low = 0\`, \`high = ${activeProblem.array.length - 1}\`, har \`mid\` check, sahi boundary updates, aur \`${trace.inspectedCount}\` middle elements inspected ke saath ${outcomeSummary} bilkul sahi trace kiya.`
-            : `Well done! You accurately initialized \`low = 0\` and \`high = ${activeProblem.array.length - 1}\`, traced every middle check and boundary update, and ${outcomeSummary} after inspecting \`${trace.inspectedCount}\` middle elements.`,
-      summaryRationale:
-        language === 'hi'
-          ? `प्रारंभिक सीमाओं, प्रत्येक mid/मान, सीमा अपडेट, अंतिम परिणाम और ${trace.inspectedCount} मध्य तत्वों की सटीक व्याख्या की।`
-          : language === 'hinglish'
-            ? `Initial bounds, har iteration ke mid/value, boundary updates, final result aur ${trace.inspectedCount} middle elements inspected bilkul sahi trace kiye.`
-            : `Accurately traced initial bounds, every iteration mid/value, boundary updates, final outcome, and ${trace.inspectedCount} middle elements inspected.`,
-      nextStepRecommendation: trace.searchSuccessful
-        ? language === 'hi'
-          ? 'अब किसी ऐसे target का Binary Search ट्रेस करके देखें जो सारणी में मौजूद न हो (`low > high` समाप्ति)।'
-          : language === 'hinglish'
-            ? 'Ab aise target par Binary Search trace karke dekhein jo array mein present na ho (`low > high` termination case).'
-            : 'Try tracing Binary Search when a target is not present in the array (`low > high` termination).'
-        : language === 'hi'
-          ? 'अब किसी सीमा तत्व (index 0 या अंतिम index) पर लक्ष्य खोजने का अभ्यास करें।'
-          : language === 'hinglish'
-            ? 'Ab kisi boundary element (index 0 ya last index) ko dhundhne ka trace practice karein.'
-            : 'Try tracing Binary Search for a boundary element (index 0 or last index) to sharpen worst-case trace speed.',
+      tutorReply: correctReplyByLang[language],
+      summaryRationale: rationaleByLang[language],
+      nextStepRecommendation: nextStepByLang[language],
     };
   }
 
@@ -530,13 +581,17 @@ export function evaluateWithFallback(
     suggestedAction = 'reveal_solution';
   }
 
+  const turn3RevealIntroByLang: Record<TutorLanguage, string> = {
+    en: 'We have reached the end of this 3-turn practice run, so here is the full worked Binary Search trace.',
+    hi: 'हम इस 3-टर्न अभ्यास के अंत पर पहुँच गए हैं, इसलिए यहाँ पूरा Binary Search ट्रेस दिया गया है।',
+    hinglish: 'Hum is 3-turn practice run ke end par aa gaye hain, toh yahan poora worked Binary Search trace hai.',
+    ml: 'നമ്മൾ ഈ 3-ടേൺ പരിശീലനത്തിന്റെ അവസാനത്തിൽ എത്തി, അതിനാൽ പൂർണ്ണമായ Binary Search trace ഇതാ.',
+    ta: 'நாம் இந்த 3-டர்ன் பயிற்சியின் இறுதிக்கு வந்துவிட்டோம், எனவே முழுமையான Binary Search trace இதோ.',
+  };
+
   const reply =
     suggestedAction === 'reveal_solution'
-      ? language === 'hi'
-        ? 'हम इस 3-टर्न अभ्यास के अंत पर पहुँच गए हैं, इसलिए यहाँ पूरा Binary Search ट्रेस दिया गया है।'
-        : language === 'hinglish'
-          ? 'Hum is 3-turn practice run ke end par aa gaye hain, toh yahan poora worked Binary Search trace hai.'
-          : 'We have reached the end of this 3-turn practice run, so here is the full worked Binary Search trace.'
+      ? turn3RevealIntroByLang[language]
       : buildDeterministicHint({
           action: suggestedAction as 'clarification' | 'hint_1' | 'hint_2',
           analysis,

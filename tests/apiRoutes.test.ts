@@ -154,6 +154,45 @@ describe('Next.js API Route Handlers & Production Hardening', () => {
       }),
     );
     expect(turn3Res.status).toBe(409);
+
+    // Verify Malayalam ('ml') and Tamil ('ta') language options pass validation and localize tutor replies while preserving English labels
+    const mlStart = await startPOST(
+      new Request('http://localhost/api/session/start', { method: 'POST' }),
+    );
+    const mlStartData = await mlStart.json();
+    const mlTurn1Res = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          token: mlStartData.token,
+          message: 'low = 0, high = 8, first mid is 4 with value 23 so low becomes 5',
+          language: 'ml',
+        }),
+      }),
+    );
+    expect(mlTurn1Res.status).toBe(200);
+    const mlTurn1Data = await mlTurn1Res.json();
+    expect(mlTurn1Data.latestResponse.action).toBe('hint_1');
+    expect(mlTurn1Data.latestResponse.tutorReply).toMatch(/[\u0D00-\u0D7F]/);
+
+    const taTurn2Res = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          token: mlTurn1Data.token,
+          message:
+            'Next mid = 6 with value 38 > 31 so high = 5. Then mid = 5 with value 31. Found at index 5 with 3 middle elements inspected.',
+          language: 'ta',
+        }),
+      }),
+    );
+    expect(taTurn2Res.status).toBe(200);
+    const taTurn2Data = await taTurn2Res.json();
+    expect(taTurn2Data.state.status).toBe('completed');
+    expect(taTurn2Data.latestResponse.tutorReply).toMatch(/[\u0B80-\u0BFF]/);
+    expect(taTurn2Data.state.summary?.understandingLabel).toBe('Developing');
   });
 
   it('rejects messages exceeding 2000 characters and enforces sliding-window rate limiting (429)', async () => {

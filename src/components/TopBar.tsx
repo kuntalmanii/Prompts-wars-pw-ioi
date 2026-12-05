@@ -23,6 +23,8 @@ const LANGUAGE_OPTIONS: readonly { value: TutorLanguage; label: string }[] = [
   { value: 'en', label: 'EN' },
   { value: 'hi', label: 'हिन्दी' },
   { value: 'hinglish', label: 'Hinglish' },
+  { value: 'ml', label: 'മലയാളം' },
+  { value: 'ta', label: 'தமிழ்' },
 ];
 
 export function TopBar({
@@ -234,7 +236,7 @@ export function TopBar({
                           <strong className="font-semibold text-[#0F172A]">
                             3 Learner Turns Max:
                           </strong>{' '}
-                          Walk through all 5 trace checkpoints within 3 turns. Every submission—including empty or off-topic turns—uses 1 turn.
+                          Walk through all 5 trace checkpoints within 3 turns. Every submitted attempt—including off-topic turns—uses 1 turn.
                         </span>
                       </li>
                       <li className="flex gap-2.5">

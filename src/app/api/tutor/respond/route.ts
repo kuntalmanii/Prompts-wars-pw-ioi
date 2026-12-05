@@ -23,7 +23,10 @@ const TutorRespondBodySchema = z
       .optional()
       .default(''),
     action: z.enum(['submit', 'show_solution']).optional().default('submit'),
-    language: z.enum(['en', 'hi', 'hinglish']).optional().default('en'),
+    language: z
+      .enum(['en', 'hi', 'hinglish', 'ml', 'ta'])
+      .optional()
+      .default('en'),
   })
   .strict();
 

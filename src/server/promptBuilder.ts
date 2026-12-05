@@ -96,6 +96,10 @@ function getLanguageGuidance(language: TutorLanguage): string {
       return 'Write tutorReply, summaryRationale, and nextStepRecommendation in clear, natural Hindi (Devanagari script). Keep ALL code/math tokens (`low`, `high`, `mid`, `array[mid]`, `floor((low + high) / 2)`, `O(log n)`), array indices/values, Concept Card accuracy, and JSON enum fields strictly intact.';
     case 'hinglish':
       return 'Write tutorReply, summaryRationale, and nextStepRecommendation in clear, natural conversational Hinglish (Roman script mixing Hindi and English technical terms). Keep ALL code/math tokens (`low`, `high`, `mid`, `array[mid]`, `floor((low + high) / 2)`, `O(log n)`), array indices/values, Concept Card accuracy, and JSON enum fields strictly intact.';
+    case 'ml':
+      return 'Write tutorReply, summaryRationale, and nextStepRecommendation in clear, natural Malayalam (Malayalam script). Keep ALL code/math tokens (`low`, `high`, `mid`, `array[mid]`, `floor((low + high) / 2)`, `O(log n)`), array indices/values, Concept Card accuracy, and JSON enum fields strictly intact.';
+    case 'ta':
+      return 'Write tutorReply, summaryRationale, and nextStepRecommendation in clear, natural Tamil (Tamil script). Keep ALL code/math tokens (`low`, `high`, `mid`, `array[mid]`, `floor((low + high) / 2)`, `O(log n)`), array indices/values, Concept Card accuracy, and JSON enum fields strictly intact.';
     case 'en':
     default:
       return 'Write tutorReply, summaryRationale, and nextStepRecommendation in clear, concise English.';
@@ -148,7 +152,7 @@ A learner response (evaluated cumulatively across their prior messages in this r
 2. Every iteration's mid index and array[mid]: ${midSeqText}.
 3. Boundary updates after comparisons matching the trace above (including termination when low > high if the target is absent).
 ${finalExpectation}
-Accept equivalent prose, step-by-step bullets, or tables (in English, Hindi, or Hinglish) as long as the math and reasoning match.
+Accept equivalent prose, step-by-step bullets, or tables (in English, Hindi, Hinglish, Malayalam, or Tamil) as long as the math and reasoning match.
 - If some parts are correct or on track but ANY required element is missing or inaccurate, classify as "partial" (treated as incorrect for flow — NEVER complete as correct).
 - If the attempt uses the wrong algorithm (e.g., linear search), wrong indexing (e.g., 1-based), or fundamentally wrong boundary logic, classify as "incorrect".
 - If unrelated to Binary Search or the active practice problem (e.g., weather, other topics or sorting algorithms), classify as "off_topic". Note: saying "I don't know", expressing confusion, or guessing wrong steps for this array is "incorrect" (give a hint), NOT "off_topic".
