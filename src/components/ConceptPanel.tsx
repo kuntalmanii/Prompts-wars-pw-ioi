@@ -73,6 +73,50 @@ export function ConceptPanel({
   const hasAnyPins = Object.keys(pins).length > 0;
   const isCustomProblem =
     !activeProblem.isOfficial && activeProblem.badge === 'Custom';
+  const maxIndex = Math.max(0, activeProblem.array.length - 1);
+  const problemSteps = useMemo(
+    () => [
+      {
+        stepNumber: 1,
+        description: `Initialize \`low = 0\`, \`high = length - 1\` for \`length = ${activeProblem.array.length}\` (indices \`0..${maxIndex}\`).`,
+      },
+      {
+        stepNumber: 2,
+        description:
+          conceptCard.learningNotes[1]?.description ??
+          '`mid = floor((low + high) / 2)`.',
+      },
+      {
+        stepNumber: 3,
+        leadIn: `Compare \`array[mid]\` with target \`${activeProblem.target}\`:`,
+        branches: [
+          `if equal -> found at \`mid\``,
+          `if \`array[mid] < ${activeProblem.target}\` -> \`low = mid + 1\``,
+          `if \`array[mid] > ${activeProblem.target}\` -> \`high = mid - 1\``,
+        ],
+      },
+      {
+        stepNumber: 4,
+        description: `Repeat while \`low <= high\`. If \`low > high\`, target \`${activeProblem.target}\` is not present.`,
+      },
+    ],
+    [activeProblem.array.length, activeProblem.target, conceptCard.learningNotes, maxIndex],
+  );
+  const dynamicProperties = useMemo(
+    () =>
+      conceptCard.importantPoints.map((point) => {
+        if (point === 'Sorted ascending input required') {
+          return `Sorted ascending (${activeProblem.array.length} ${
+            activeProblem.array.length === 1 ? 'item' : 'items'
+          })`;
+        }
+        if (point === '0-based indexing') {
+          return `0-based indices (0..${maxIndex})`;
+        }
+        return point;
+      }),
+    [activeProblem.array.length, conceptCard.importantPoints, maxIndex],
+  );
 
   function handleCycleTilePin(index: number) {
     if (!isActive) return;
@@ -315,6 +359,9 @@ export function ConceptPanel({
                 className="accordion-chevron h-4 w-4 shrink-0 text-[#475569]"
               />
               <span>What is Binary Search &amp; Steps</span>
+              <span className="ml-auto truncate rounded-full border border-slate-200 bg-[#F7F8F5] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#475569]">
+                n = {activeProblem.array.length} · Target {activeProblem.target}
+              </span>
             </summary>
             <div className="border-t border-slate-100 px-4 py-3.5 text-xs leading-relaxed text-[#475569] sm:px-5">
               <p className="rounded-lg border border-[#E2E8F0] bg-[#F7F8F5] px-3 py-2 text-[#0F172A]">
@@ -322,27 +369,28 @@ export function ConceptPanel({
                 {conceptCard.learningObjective}
               </p>
               <p className="mt-3 font-medium text-[#0F172A]">
-                {conceptCard.introLine}
+                Tracing{' '}
+                <code className="rounded border border-[#E2E8F0] bg-[#F7F8F5] px-1.5 py-0.5 font-mono text-[11px]">
+                  [{activeProblem.array.join(', ')}]
+                </code>{' '}
+                for target{' '}
+                <code className="rounded border border-[#BEF264] bg-[#ECFCCB] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#14532D]">
+                  {activeProblem.target}
+                </code>
+                :
               </p>
               <ol className="mt-2.5 space-y-2">
-                {conceptCard.learningNotes.slice(0, 4).map((note) => {
-                  if (note.stepNumber === 3 && note.description.includes(':')) {
-                    const [leadIn, branchesRaw] = note.description.split(':', 2);
-                    const branches = branchesRaw
-                      .replace(/\.$/, '')
-                      .split(';')
-                      .map((b) => b.trim())
-                      .filter(Boolean);
-
+                {problemSteps.map((step) => {
+                  if ('branches' in step && step.branches) {
                     return (
-                      <li key={note.stepNumber} className="flex gap-2">
+                      <li key={step.stepNumber} className="flex gap-2">
                         <span className="font-mono font-semibold text-[#15803D]">
-                          {note.stepNumber}.
+                          {step.stepNumber}.
                         </span>
                         <div className="space-y-1.5">
-                          <p>{renderInlineCode(`${leadIn}:`)}</p>
+                          <p>{renderInlineCode(step.leadIn)}</p>
                           <ul className="space-y-1 border-l-2 border-[#E2E8F0] pl-3">
-                            {branches.map((branch, idx) => (
+                            {step.branches.map((branch, idx) => (
                               <li key={idx} className="flex items-start gap-2">
                                 <span
                                   aria-hidden="true"
@@ -360,11 +408,11 @@ export function ConceptPanel({
                   }
 
                   return (
-                    <li key={note.stepNumber} className="flex gap-2">
+                    <li key={step.stepNumber} className="flex gap-2">
                       <span className="font-mono font-semibold text-[#15803D]">
-                        {note.stepNumber}.
+                        {step.stepNumber}.
                       </span>
-                      <span>{renderInlineCode(note.description)}</span>
+                      <span>{renderInlineCode(step.description)}</span>
                     </li>
                   );
                 })}
@@ -382,7 +430,7 @@ export function ConceptPanel({
             </summary>
             <div className="border-t border-slate-100 px-4 py-3.5 sm:px-5">
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {conceptCard.importantPoints.map((point) => (
+                {dynamicProperties.map((point) => (
                   <li
                     key={point}
                     className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F7F8F5] px-3 py-2 text-xs font-medium text-[#0F172A]"

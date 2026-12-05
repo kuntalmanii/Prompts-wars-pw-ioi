@@ -12,7 +12,7 @@ A Socratic AI learning companion built for **"The AI Learning Companion — Teac
   3. How `low` or `high` changes after each comparison
   4. Final index where the target is found (or `low > high` termination)
   5. Number of middle elements inspected
-- **Zero-Spoiler Learner Scaffolds:** Interactive `L` / `M` / `H` array tile scratchpad pins, Freeform & Guided Trace Builder input modes, keyword completeness indicator pills, optional browser speech dictation, and quick Sample Inputs.
+- **Zero-Spoiler Learner Scaffolds:** Interactive `L` / `M` / `H` array tile scratchpad pins, Freeform & Guided Trace Builder input modes, keyword completeness indicator pills, and optional browser speech dictation.
 - **Multilingual Socratic Feedback:** Supports English (`en`), Hindi (`hi`), and conversational Hinglish (`hinglish`) while preserving Concept Card technical notation and strict English Understanding Labels.
 - **Custom & Absent-Target Practice:** Switch between Built-in Concept Card presets (`Absent Target (6)`, `First Element (2)`) or create validated custom problems (1–15 strictly ascending distinct integers) powered by a deterministic Binary Search trace engine (`computeBinarySearchTrace`).
 - **Live Engine Telemetry Inspector & Study Receipt Export:** Inspect per-turn model path, latency, HMAC verification, Zod validation, injection shield, leak guard status, and export completion summaries to Markdown.
