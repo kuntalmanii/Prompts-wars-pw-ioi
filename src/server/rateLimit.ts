@@ -12,12 +12,26 @@ const SWEEP_INTERVAL_MS = 30_000;
 const requestLogByIp = new Map<string, number[]>();
 let lastSweepAtMs = 0;
 
+function sliceFreshTimestamps(
+  timestamps: number[],
+  windowStart: number,
+): number[] {
+  if (timestamps.length === 0) return timestamps;
+  // Fast path: timestamps are pushed in non-decreasing order; if oldest is still inside window, reuse array
+  if (timestamps[0]! > windowStart) return timestamps;
+  let firstValid = 1;
+  while (firstValid < timestamps.length && timestamps[firstValid]! <= windowStart) {
+    firstValid += 1;
+  }
+  return firstValid >= timestamps.length ? [] : timestamps.slice(firstValid);
+}
+
 function pruneExpiredEntries(windowStart: number): void {
   for (const [entryKey, timestamps] of requestLogByIp.entries()) {
-    const fresh = timestamps.filter((ts) => ts > windowStart);
+    const fresh = sliceFreshTimestamps(timestamps, windowStart);
     if (fresh.length === 0) {
       requestLogByIp.delete(entryKey);
-    } else if (fresh.length !== timestamps.length) {
+    } else if (fresh !== timestamps) {
       requestLogByIp.set(entryKey, fresh);
     }
   }
@@ -59,7 +73,7 @@ export function checkSlidingWindowRateLimit(
   }
 
   const existing = requestLogByIp.get(key) ?? [];
-  const activeTimestamps = existing.filter((ts) => ts > windowStart);
+  const activeTimestamps = sliceFreshTimestamps(existing, windowStart);
 
   if (activeTimestamps.length >= maxRequests) {
     const oldestInWindow = activeTimestamps[0] ?? now;

@@ -39,15 +39,33 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const MAX_VOCAB_CACHE_SIZE = 64;
+const domainVocabCache = new Map<string, RegExp>();
+
 function buildDomainVocabRegex(problem: PracticeProblem): RegExp {
-  const extras = [
-    ...problem.array.map((v) => escapeRegExp(String(v))),
-    escapeRegExp(String(problem.target)),
-  ].join('|');
-  return new RegExp(
-    `\\b(binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|o\\(log|${extras})\\b`,
+  const key = `${problem.array.join(',')}|${problem.target}`;
+  const cached = domainVocabCache.get(key);
+  if (cached) {
+    domainVocabCache.delete(key);
+    domainVocabCache.set(key, cached);
+    return cached;
+  }
+
+  const numberMatchers = [...problem.array, problem.target]
+    .map((n) => numTokenPattern(n))
+    .join('|');
+
+  const regex = new RegExp(
+    `(?:\\b(?:binary|search|array|arr|low|high|mid|middle|target|index|indices|element|elements|value|values|compare|comparison|halve|half|divide|sorted|iteration|iterations|step|steps|bound|bounds|boundary|boundaries|loop|floor|greater|less|equal|found|absent|not\\s+found|inspect|inspected|o\\(log)\\b|${numberMatchers})`,
     'i',
   );
+
+  if (domainVocabCache.size >= MAX_VOCAB_CACHE_SIZE) {
+    const oldest = domainVocabCache.keys().next().value;
+    if (oldest !== undefined) domainVocabCache.delete(oldest);
+  }
+  domainVocabCache.set(key, regex);
+  return regex;
 }
 
 function detectInitialBounds(text: string, maxIdx: number): boolean {
@@ -174,7 +192,7 @@ function detectFinalOutcome(
   const targetPat = numTokenPattern(trace.target);
   return (
     new RegExp(
-      `\\b(?:found|target|${targetPat}|located|answer|position|result)\\b.{0,30}\\bindex\\s*(?:=|is|:|at)?\\s*${idxPat}`,
+      `(?:\\b(?:found|target|located|answer|position|result)\\b|${targetPat}).{0,30}\\bindex\\s*(?:=|is|:|at)?\\s*${idxPat}`,
       'i',
     ).test(text) ||
     new RegExp(`\\bindex\\s*(?:=|is|:|of)?\\s*${idxPat}`, 'i').test(text) ||

@@ -16,6 +16,20 @@ const RIPPLE_MAX_RADIUS = 420;
 const RIPPLE_BAND_WIDTH = 64;
 const CURSOR_LERP = 0.12;
 
+const COLOR_LUT_STEPS = 16;
+const BASE_SLATE_RGBA = 'rgba(203, 213, 225, 0.43)';
+const ACTIVE_COLOR_LUT: readonly string[] = Array.from(
+  { length: COLOR_LUT_STEPS + 1 },
+  (_, idx) => {
+    const t = idx / COLOR_LUT_STEPS;
+    const red = Math.round(203 + (72 - 203) * t);
+    const green = Math.round(213 + (148 - 213) * t);
+    const blue = Math.round(225 + (32 - 225) * t);
+    const alpha = clamp(0.42 + t * 0.13, 0.35, 0.55);
+    return `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`;
+  },
+);
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
@@ -25,64 +39,30 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-function drawGridVertex(
+function drawHighlightedVertex(
   ctx: CanvasRenderingContext2D,
-  params: {
-    x: number;
-    y: number;
-    isMajor: boolean;
-    rgba: string;
-    arm: number;
-    radius: number;
-  },
+  x: number,
+  y: number,
+  isMajor: boolean,
+  rgba: string,
+  size: number,
 ): void {
-  if (params.isMajor) {
-    ctx.strokeStyle = params.rgba;
+  if (isMajor) {
+    ctx.strokeStyle = rgba;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(params.x - params.arm, params.y);
-    ctx.lineTo(params.x + params.arm, params.y);
-    ctx.moveTo(params.x, params.y - params.arm);
-    ctx.lineTo(params.x, params.y + params.arm);
+    ctx.moveTo(x - size, y);
+    ctx.lineTo(x + size, y);
+    ctx.moveTo(x, y - size);
+    ctx.lineTo(x, y + size);
     ctx.stroke();
     return;
   }
 
-  ctx.fillStyle = params.rgba;
+  ctx.fillStyle = rgba;
   ctx.beginPath();
-  ctx.arc(params.x, params.y, params.radius, 0, Math.PI * 2);
+  ctx.arc(x, y, size, 0, Math.PI * 2);
   ctx.fill();
-}
-
-function computeCursorInfluence(
-  baseX: number,
-  baseY: number,
-  smoothedX: number,
-  smoothedY: number,
-  pointerPresence: number,
-): { influence: number; nudgeX: number; nudgeY: number } {
-  if (pointerPresence <= 0.01) {
-    return { influence: 0, nudgeX: 0, nudgeY: 0 };
-  }
-  const dx = baseX - smoothedX;
-  const dy = baseY - smoothedY;
-  const distSq = dx * dx + dy * dy;
-  if (distSq >= PROXIMITY_RADIUS * PROXIMITY_RADIUS) {
-    return { influence: 0, nudgeX: 0, nudgeY: 0 };
-  }
-
-  const dist = Math.sqrt(distSq);
-  const influence = smoothstep(1 - dist / PROXIMITY_RADIUS) * pointerPresence;
-  if (dist <= 0.5) {
-    return { influence, nudgeX: 0, nudgeY: 0 };
-  }
-
-  const push = influence * 2.6;
-  return {
-    influence,
-    nudgeX: (dx / dist) * push,
-    nudgeY: (dy / dist) * push,
-  };
 }
 
 function computeRippleInfluence(
@@ -92,12 +72,16 @@ function computeRippleInfluence(
   ripples: readonly RippleWave[],
 ): number {
   let maxInfluence = 0;
-  for (const ripple of ripples) {
+  for (let i = 0; i < ripples.length; i++) {
+    const ripple = ripples[i]!;
+    const dx = baseX - ripple.x;
+    const dy = baseY - ripple.y;
     const progress = clamp((nowMs - ripple.startTime) / RIPPLE_DURATION_MS, 0, 1);
     const waveRadius = progress * RIPPLE_MAX_RADIUS;
-    const distToRing = Math.abs(
-      Math.hypot(baseX - ripple.x, baseY - ripple.y) - waveRadius,
-    );
+    const bound = waveRadius + RIPPLE_BAND_WIDTH;
+    if (Math.abs(dx) > bound || Math.abs(dy) > bound) continue;
+
+    const distToRing = Math.abs(Math.hypot(dx, dy) - waveRadius);
     if (distToRing < RIPPLE_BAND_WIDTH) {
       const ringShape = smoothstep(1 - distToRing / RIPPLE_BAND_WIDTH);
       maxInfluence = Math.max(maxInfluence, ringShape * (1 - progress));
@@ -163,6 +147,13 @@ export function InteractiveBinaryGrid() {
       }
     }
 
+    // Reusable per-frame highlight buffers to eliminate 60fps GC allocations
+    const actX: number[] = [];
+    const actY: number[] = [];
+    const actMajor: boolean[] = [];
+    const actSize: number[] = [];
+    const actColorIdx: number[] = [];
+
     function drawStaticGrid() {
       if (!ctx || width <= 0 || height <= 0) return;
       ctx.clearRect(0, 0, width, height);
@@ -170,26 +161,39 @@ export function InteractiveBinaryGrid() {
       const cols = Math.ceil(width / GRID_STEP) + 1;
       const rows = Math.ceil(height / GRID_STEP) + 1;
 
+      ctx.fillStyle = BASE_SLATE_RGBA;
+      ctx.beginPath();
       for (let r = 0; r < rows; r++) {
         const y = r * GRID_STEP;
         for (let c = 0; c < cols; c++) {
-          drawGridVertex(ctx, {
-            x: c * GRID_STEP,
-            y,
-            isMajor: c % 4 === 0 && r % 4 === 0,
-            rgba: 'rgba(203, 213, 225, 0.45)',
-            arm: 3,
-            radius: 1.2,
-          });
+          if (c % 4 === 0 && r % 4 === 0) continue;
+          const x = c * GRID_STEP;
+          ctx.moveTo(x + 1.2, y);
+          ctx.arc(x, y, 1.2, 0, Math.PI * 2);
         }
       }
+      ctx.fill();
+
+      ctx.strokeStyle = BASE_SLATE_RGBA;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let r = 0; r < rows; r += 4) {
+        const y = r * GRID_STEP;
+        for (let c = 0; c < cols; c += 4) {
+          const x = c * GRID_STEP;
+          ctx.moveTo(x - 3, y);
+          ctx.lineTo(x + 3, y);
+          ctx.moveTo(x, y - 3);
+          ctx.lineTo(x, y + 3);
+        }
+      }
+      ctx.stroke();
     }
 
     function drawFrame(nowMs: number) {
       if (!ctx || width <= 0 || height <= 0) return;
       ctx.clearRect(0, 0, width, height);
 
-      // Update smoothed cursor interpolation (lerp 0.12)
       smoothedX += (pointerTargetX - smoothedX) * CURSOR_LERP;
       smoothedY += (pointerTargetY - smoothedY) * CURSOR_LERP;
 
@@ -206,8 +210,10 @@ export function InteractiveBinaryGrid() {
       activeRipples = activeRipples.filter(
         (ripple) => nowMs - ripple.startTime <= RIPPLE_DURATION_MS,
       );
+      const hasRipples = activeRipples.length > 0;
+      const cursorActive = pointerPresence > 0.01;
+      const ambientActive = ambientWeight > 0.05;
 
-      // Sync dot rows with scroll so the pattern tracks naturally down the Landing Page
       const scrollY = window.scrollY || 0;
       const startRowIndex = Math.floor(scrollY / GRID_STEP);
       const offsetY = -(scrollY % GRID_STEP);
@@ -215,64 +221,121 @@ export function InteractiveBinaryGrid() {
       const cols = Math.ceil(width / GRID_STEP) + 1;
       const rows = Math.ceil(height / GRID_STEP) + 2;
 
+      actX.length = 0;
+      actY.length = 0;
+      actMajor.length = 0;
+      actSize.length = 0;
+      actColorIdx.length = 0;
+
+      // Pass 1: Batch ALL unhighlighted dots into 1 fill + collect highlighted vertices cleanly
+      ctx.fillStyle = BASE_SLATE_RGBA;
+      ctx.beginPath();
+      const majorIdleX: number[] = [];
+      const majorIdleY: number[] = [];
+
       for (let r = 0; r < rows; r++) {
         const docRow = startRowIndex + r;
         const baseY = r * GRID_STEP + offsetY;
+        const isMajorRow = ((docRow % 4) + 4) % 4 === 0;
 
         for (let c = 0; c < cols; c++) {
           const baseX = c * GRID_STEP;
-          const isMajor = c % 4 === 0 && ((docRow % 4) + 4) % 4 === 0;
+          const isMajor = isMajorRow && c % 4 === 0;
 
-          const cursor = computeCursorInfluence(
-            baseX,
-            baseY,
-            smoothedX,
-            smoothedY,
-            pointerPresence,
-          );
-
-          let ambientInfluence = 0;
-          if (ambientWeight > 0.05) {
-            const adist = Math.hypot(baseX - ambX, baseY - ambY);
-            if (adist < AMBIENT_RADIUS) {
-              ambientInfluence =
-                smoothstep(1 - adist / AMBIENT_RADIUS) * ambientWeight * 0.42;
+          let cursorInf = 0;
+          let nudgeX = 0;
+          let nudgeY = 0;
+          if (cursorActive) {
+            const dx = baseX - smoothedX;
+            const dy = baseY - smoothedY;
+            if (Math.abs(dx) < PROXIMITY_RADIUS && Math.abs(dy) < PROXIMITY_RADIUS) {
+              const distSq = dx * dx + dy * dy;
+              if (distSq < PROXIMITY_RADIUS * PROXIMITY_RADIUS) {
+                const dist = Math.sqrt(distSq);
+                cursorInf = smoothstep(1 - dist / PROXIMITY_RADIUS) * pointerPresence;
+                if (dist > 0.5) {
+                  const push = cursorInf * 2.6;
+                  nudgeX = (dx / dist) * push;
+                  nudgeY = (dy / dist) * push;
+                }
+              }
             }
           }
 
-          const rippleInfluence =
-            activeRipples.length > 0
-              ? computeRippleInfluence(baseX, baseY, nowMs, activeRipples)
-              : 0;
+          let ambientInf = 0;
+          if (ambientActive) {
+            const adx = baseX - ambX;
+            const ady = baseY - ambY;
+            if (Math.abs(adx) < AMBIENT_RADIUS && Math.abs(ady) < AMBIENT_RADIUS) {
+              const adistSq = adx * adx + ady * ady;
+              if (adistSq < AMBIENT_RADIUS * AMBIENT_RADIUS) {
+                ambientInf =
+                  smoothstep(1 - Math.sqrt(adistSq) / AMBIENT_RADIUS) *
+                  ambientWeight *
+                  0.42;
+              }
+            }
+          }
+
+          const rippleInf = hasRipples
+            ? computeRippleInfluence(baseX, baseY, nowMs, activeRipples)
+            : 0;
 
           const accent = clamp(
-            Math.max(cursor.influence, rippleInfluence * 0.95, ambientInfluence),
+            Math.max(cursorInf, rippleInf * 0.95, ambientInf),
             0,
             1,
           );
 
-          const red = Math.round(203 + (72 - 203) * accent);
-          const green = Math.round(213 + (148 - 213) * accent);
-          const blue = Math.round(225 + (32 - 225) * accent);
-          const alpha = clamp(
-            0.42 + cursor.influence * 0.13 + rippleInfluence * 0.12,
-            0.35,
-            0.55,
-          );
-
-          drawGridVertex(ctx, {
-            x: baseX + cursor.nudgeX,
-            y: baseY + cursor.nudgeY,
-            isMajor,
-            rgba: `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`,
-            arm: 3.1 + cursor.influence * 1.1 + rippleInfluence * 0.9,
-            radius:
-              1.2 +
-              cursor.influence * 1.6 +
-              rippleInfluence * 1.0 +
-              ambientInfluence * 0.45,
-          });
+          if (accent < 0.03) {
+            if (isMajor) {
+              majorIdleX.push(baseX);
+              majorIdleY.push(baseY);
+            } else {
+              ctx.moveTo(baseX + 1.2, baseY);
+              ctx.arc(baseX, baseY, 1.2, 0, Math.PI * 2);
+            }
+          } else {
+            actX.push(baseX + nudgeX);
+            actY.push(baseY + nudgeY);
+            actMajor.push(isMajor);
+            actSize.push(
+              isMajor
+                ? 3.1 + cursorInf * 1.1 + rippleInf * 0.9
+                : 1.2 + cursorInf * 1.6 + rippleInf * 1.0 + ambientInf * 0.45,
+            );
+            actColorIdx.push(Math.round(accent * COLOR_LUT_STEPS));
+          }
         }
+      }
+      ctx.fill();
+
+      // Pass 2: Batch ALL unhighlighted major crosses into 1 stroke
+      if (majorIdleX.length > 0) {
+        ctx.strokeStyle = BASE_SLATE_RGBA;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i < majorIdleX.length; i++) {
+          const x = majorIdleX[i]!;
+          const y = majorIdleY[i]!;
+          ctx.moveTo(x - 3.1, y);
+          ctx.lineTo(x + 3.1, y);
+          ctx.moveTo(x, y - 3.1);
+          ctx.lineTo(x, y + 3.1);
+        }
+        ctx.stroke();
+      }
+
+      // Pass 3: Render active highlighted vertices using pre-cached LUT strings (0 string allocs)
+      for (let i = 0; i < actX.length; i++) {
+        drawHighlightedVertex(
+          ctx,
+          actX[i]!,
+          actY[i]!,
+          actMajor[i]!,
+          ACTIVE_COLOR_LUT[actColorIdx[i]!]!,
+          actSize[i]!,
+        );
       }
     }
 

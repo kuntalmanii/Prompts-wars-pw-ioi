@@ -88,6 +88,17 @@ const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_TIMEOUT_MS = 12_000;
 
+let cachedGeminiClient: { apiKey: string; client: GoogleGenAI } | null = null;
+
+function getOrCreateGeminiClient(apiKey: string): GoogleGenAI {
+  if (cachedGeminiClient && cachedGeminiClient.apiKey === apiKey) {
+    return cachedGeminiClient.client;
+  }
+  const client = new GoogleGenAI({ apiKey });
+  cachedGeminiClient = { apiKey, client };
+  return client;
+}
+
 export function getGeminiApiKey(): string | null {
   const raw = process.env.GEMINI_API_KEY?.trim();
   if (!raw || raw === 'your_gemini_api_key_here') {
@@ -185,7 +196,7 @@ export async function evaluateWithGeminiDetailed(
 
   const totalBudgetMs = Math.min(GEMINI_TIMEOUT_MS, deps?.totalBudgetMs ?? GEMINI_TIMEOUT_MS);
   const deadlineMs = Date.now() + totalBudgetMs;
-  const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+  const ai = apiKey && !deps?.generateContent ? getOrCreateGeminiClient(apiKey) : null;
 
   let lastError: unknown = null;
 

@@ -74,15 +74,25 @@ export function validatePracticeProblem(
   };
 }
 
+const MAX_TRACE_CACHE_SIZE = 64;
+const traceCache = new Map<string, ReferenceSolution>();
+
 /**
  * Pure deterministic Binary Search trace engine for ANY valid practice problem.
- * Returns exact iteration steps, mid sequence, foundIndex (-1 if absent),
- * inspectedCount, searchSuccessful, and concise summary text.
+ * Memoized with a bounded LRU cache to eliminate redundant per-turn allocations.
  */
 export function computeBinarySearchTrace(
   array: readonly number[],
   target: number,
 ): ReferenceSolution {
+  const cacheKey = `${array.join(',')}|${target}`;
+  const cached = traceCache.get(cacheKey);
+  if (cached) {
+    traceCache.delete(cacheKey);
+    traceCache.set(cacheKey, cached);
+    return cached;
+  }
+
   const iterations: ReferenceTraceIteration[] = [];
   const midSequence: number[] = [];
 
@@ -154,7 +164,7 @@ export function computeBinarySearchTrace(
     ? `Target ${target}, Found at index ${foundIndex}, Middle elements inspected: ${inspectedCount}, Search successful: Yes.`
     : `Target ${target}, Not found (loop terminated because low=${low} > high=${high}), Middle elements inspected: ${inspectedCount}, Search successful: No.`;
 
-  return {
+  const solution: ReferenceSolution = {
     target,
     foundAtIndex: foundIndex,
     foundIndex,
@@ -166,6 +176,16 @@ export function computeBinarySearchTrace(
     finalResultSummary: finalSummaryText,
     finalSummaryText,
   };
+
+  if (traceCache.size >= MAX_TRACE_CACHE_SIZE) {
+    const oldestKey = traceCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      traceCache.delete(oldestKey);
+    }
+  }
+  traceCache.set(cacheKey, solution);
+
+  return solution;
 }
 
 /**

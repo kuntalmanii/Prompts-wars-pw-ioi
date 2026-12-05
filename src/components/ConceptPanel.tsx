@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -64,7 +64,10 @@ export function ConceptPanel({
   onResetToOfficial,
 }: ConceptPanelProps) {
   const selectorId = useId();
-  const coveredSet = new Set(summary?.coveredElements ?? []);
+  const coveredSet = useMemo(
+    () => new Set(summary?.coveredElements ?? []),
+    [summary?.coveredElements],
+  );
   const [pins, setPins] = useState<Record<number, ScratchpadPin>>({});
 
   const hasAnyPins = Object.keys(pins).length > 0;

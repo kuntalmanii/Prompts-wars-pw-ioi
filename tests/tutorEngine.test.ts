@@ -13,6 +13,7 @@ import {
 } from '@/server/sessionToken';
 import {
   createInitialRunState,
+  hasClarificationLeak,
   processLearnerTurn,
   RunCompletedError,
 } from '@/server/stateMachine';
@@ -788,5 +789,80 @@ describe('Comprehensive Tutor Engine Judging Scenarios', () => {
     expect(turn3OffTopic.state.summary?.understandingLabel).toBe(
       'Getting Started',
     );
+  });
+
+  it('Scenario 20: Handles negative-integer custom problems accurately without false off-topic or index mismatches', async () => {
+    delete process.env.GEMINI_API_KEY;
+    process.env.SESSION_SECRET = 'negative-array-test-secret';
+
+    const startRes = await startPOST(
+      new Request('http://localhost/api/session/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          problem: {
+            title: 'Negatives',
+            array: [-10, -5, 0, 5, 10],
+            target: -5,
+          },
+        }),
+      }),
+    );
+    expect(startRes.status).toBe(200);
+    const startData = await startRes.json();
+
+    const turn1Res = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          token: startData.token,
+          message:
+            'low=0, high=4. Iter 1: mid=2, array[2]=0 > -5 so high=1. Iter 2: low=0, high=1, mid=0, array[0]=-10 < -5 so low=1. Iter 3: low=1, high=1, mid=1, array[1]=-5. Target -5 found at index 1 with 3 middle elements inspected.',
+        }),
+      }),
+    );
+    expect(turn1Res.status).toBe(200);
+    const turn1Data = await turn1Res.json();
+    expect(turn1Data.state.status).toBe('completed');
+    expect(turn1Data.latestResponse.action).toBe('complete_correct');
+    expect(turn1Data.state.summary?.understandingLabel).toBe(
+      'Demonstrated Understanding',
+    );
+    expect(turn1Data.state.summary?.referenceSolution?.foundIndex).toBe(1);
+  });
+
+  it('Scenario 21: Neutral clarification phrases on small-digit arrays do not false-positive trigger leak reclassification', async () => {
+    const absentProblem = {
+      id: 'absent_target',
+      title: 'Absent Target (6)',
+      array: [1, 4, 7, 10, 13],
+      target: 6,
+      isOfficial: false,
+    };
+    const innocentClarification =
+      'Could you walk through Step 1 boundaries and clarify your trace steps?';
+
+    expect(hasClarificationLeak(innocentClarification, absentProblem)).toBe(
+      false,
+    );
+
+    const state = createInitialRunState(undefined, { problem: absentProblem });
+    const res = await processLearnerTurn(
+      state,
+      { message: 'Binary search splits the sorted array.' },
+      {
+        evaluateAI: makeMockAI({
+          classification: 'partial',
+          suggestedAction: 'clarification',
+          tutorReply: innocentClarification,
+        }),
+      },
+    );
+
+    expect(res.latestResponse.action).toBe('clarification');
+    expect(res.state.hintCount).toBe(0);
+    expect(res.state.clarificationUsed).toBe(true);
+    expect(res.telemetry.leakGuard).toBe('passed');
   });
 });

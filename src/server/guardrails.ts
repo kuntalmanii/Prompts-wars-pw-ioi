@@ -93,6 +93,52 @@ export function isPlainShowSolutionRequest(input: string): boolean {
   return PLAIN_SHOW_SOLUTION_PATTERNS.some((pattern) => pattern.test(normalized));
 }
 
+const MAX_PATTERN_CACHE_SIZE = 64;
+const clarificationPatternCache = new Map<string, RegExp[]>();
+const fullSolutionPatternCache = new Map<string, RegExp[]>();
+
+function getClarificationLeakPatterns(
+  problem: PracticeProblem,
+  trace: ReferenceSolution,
+): RegExp[] {
+  const key = `${problem.array.join(',')}|${problem.target}`;
+  const cached = clarificationPatternCache.get(key);
+  if (cached) {
+    clarificationPatternCache.delete(key);
+    clarificationPatternCache.set(key, cached);
+    return cached;
+  }
+
+  const patterns = buildClarificationLeakPatterns(trace, problem.array);
+  if (clarificationPatternCache.size >= MAX_PATTERN_CACHE_SIZE) {
+    const oldest = clarificationPatternCache.keys().next().value;
+    if (oldest !== undefined) clarificationPatternCache.delete(oldest);
+  }
+  clarificationPatternCache.set(key, patterns);
+  return patterns;
+}
+
+function getFullSolutionLeakPatterns(
+  problem: PracticeProblem,
+  trace: ReferenceSolution,
+): RegExp[] {
+  const key = `${problem.array.join(',')}|${problem.target}`;
+  const cached = fullSolutionPatternCache.get(key);
+  if (cached) {
+    fullSolutionPatternCache.delete(key);
+    fullSolutionPatternCache.set(key, cached);
+    return cached;
+  }
+
+  const patterns = buildFullSolutionLeakPatterns(trace);
+  if (fullSolutionPatternCache.size >= MAX_PATTERN_CACHE_SIZE) {
+    const oldest = fullSolutionPatternCache.keys().next().value;
+    if (oldest !== undefined) fullSolutionPatternCache.delete(oldest);
+  }
+  fullSolutionPatternCache.set(key, patterns);
+  return patterns;
+}
+
 function buildClarificationLeakPatterns(
   trace: ReferenceSolution,
   array: readonly number[],
@@ -111,12 +157,22 @@ function buildClarificationLeakPatterns(
   ];
 
   for (const step of trace.iterations) {
+    const escapedVal = escapeRegex(String(step.value));
+    // Guard small single-digit array values (0-9) against counting phrases like "Step 1" or "Turn 2"
+    const valueLeakPattern =
+      Math.abs(step.value) >= 10
+        ? new RegExp(`(?:^|[^\\w-])${escapedVal}\\b`)
+        : new RegExp(
+            `(?<!\\b(?:step|turn|iteration|hint|question|phase)\\s+)(?:value|element|target|==|=|is|:|->)\\s*${escapedVal}\\b`,
+            'i',
+          );
+
     patterns.push(
-      new RegExp(`(?:^|[^\\w-])${escapeRegex(String(step.value))}\\b`),
+      valueLeakPattern,
       new RegExp(`\\bmid\\s*(?:=|is|:)?\\s*${step.mid}\\b`, 'i'),
       new RegExp(`\\bindex\\s*(?:=|is|:|at)?\\s*${step.mid}\\b`, 'i'),
       new RegExp(`\\barray\\[\\s*${step.mid}\\s*\\]`, 'i'),
-      new RegExp(`\\bvalue\\s*(?:=|is|:)?\\s*${escapeRegex(String(step.value))}\\b`, 'i'),
+      new RegExp(`\\bvalue\\s*(?:=|is|:)?\\s*${escapedVal}\\b`, 'i'),
     );
     if (step.nextLow !== step.low) {
       patterns.push(new RegExp(`\\blow\\s*(?:=|is|:|->)?\\s*${step.nextLow}\\b`, 'i'));
@@ -172,7 +228,7 @@ export function hasClarificationLeak(
   problem: PracticeProblem = OFFICIAL_PROBLEM,
 ): boolean {
   const trace = computeBinarySearchTrace(problem.array, problem.target);
-  return buildClarificationLeakPatterns(trace, problem.array).some((pattern) =>
+  return getClarificationLeakPatterns(problem, trace).some((pattern) =>
     pattern.test(reply),
   );
 }
@@ -185,7 +241,7 @@ export function hasFullSolutionLeak(
   problem: PracticeProblem = OFFICIAL_PROBLEM,
 ): boolean {
   const trace = computeBinarySearchTrace(problem.array, problem.target);
-  return buildFullSolutionLeakPatterns(trace).some((pattern) =>
+  return getFullSolutionLeakPatterns(problem, trace).some((pattern) =>
     pattern.test(reply),
   );
 }

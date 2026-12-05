@@ -52,7 +52,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const rawText = await request.text();
-    if (rawText.length > MAX_RESPOND_BODY_CHARS) {
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_RESPOND_BODY_CHARS) {
       const errorBody: ApiErrorResponse = {
         error: 'Request payload exceeds maximum allowed size.',
         code: 'INVALID_REQUEST',

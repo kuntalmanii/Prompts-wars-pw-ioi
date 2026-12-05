@@ -8,6 +8,15 @@ const EMPTY_PROBLEMS: PracticeProblem[] = [];
 let cachedRawJson: string | null = null;
 let cachedParsedProblems: PracticeProblem[] = EMPTY_PROBLEMS;
 
+function isStrictlyAscendingSafeIntegers(arr: unknown[]): arr is number[] {
+  for (let i = 0; i < arr.length; i++) {
+    const val = arr[i];
+    if (!Number.isSafeInteger(val)) return false;
+    if (i > 0 && (val as number) <= (arr[i - 1] as number)) return false;
+  }
+  return true;
+}
+
 function getCustomProblemsSnapshot(): PracticeProblem[] {
   if (typeof window === 'undefined') return EMPTY_PROBLEMS;
   try {
@@ -38,7 +47,7 @@ function getCustomProblemsSnapshot(): PracticeProblem[] {
         Array.isArray(item.array) &&
         item.array.length >= 1 &&
         item.array.length <= 15 &&
-        item.array.every((n: unknown) => Number.isSafeInteger(n)) &&
+        isStrictlyAscendingSafeIntegers(item.array) &&
         Number.isSafeInteger(item.target),
     );
     cachedRawJson = raw;
