@@ -44,12 +44,13 @@ describe('Client/Server separation & API key security audit', () => {
     }
   });
 
-  it('ensures zero NEXT_PUBLIC_ references exist anywhere in src/ or .env.example', () => {
+  it('ensures zero NEXT_PUBLIC_ references or hardcoded cryptographic fallback literals exist in src/ or .env.example', () => {
     const rootDir = process.cwd();
     const allSrcFiles = collectTsFiles(path.join(rootDir, 'src'));
     for (const filePath of allSrcFiles) {
       const source = fs.readFileSync(filePath, 'utf8');
       expect(source).not.toContain('NEXT_PUBLIC_');
+      expect(source).not.toContain('dev-fallback-secret');
     }
 
     const envExample = fs.readFileSync(

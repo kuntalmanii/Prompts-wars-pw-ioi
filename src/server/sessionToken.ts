@@ -5,6 +5,7 @@ import {
   MAX_PRACTICE_TURNS,
   type RunState,
 } from '@/shared/types';
+import { logServerEvent } from './logger';
 import { validatePracticeProblem } from './referenceSolution';
 
 export class SessionTokenError extends Error {
@@ -120,12 +121,35 @@ const SignedEnvelopeSchema = z.object({
   state: RunStateSchema,
 });
 
+const globalForSecret = globalThis as typeof globalThis & {
+  __teachDontTellEphemeralSecret?: string;
+};
+
 function getSigningSecret(): string {
-  const secret =
-    process.env.SESSION_SECRET?.trim() ||
-    process.env.GEMINI_API_KEY?.trim() ||
-    'dev-fallback-secret';
-  return secret;
+  const configuredSecret = process.env.SESSION_SECRET?.trim();
+  if (configuredSecret && configuredSecret.length > 0) {
+    return configuredSecret;
+  }
+
+  // Domain-separated HMAC key derivation so raw GEMINI_API_KEY is never reused directly
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
+    return crypto
+      .createHmac('sha256', 'teach-dont-tell-session-key-v1')
+      .update(geminiKey)
+      .digest('hex');
+  }
+
+  // Runtime cryptographically random CSPRNG secret (zero hardcoded secrets)
+  if (!globalForSecret.__teachDontTellEphemeralSecret) {
+    globalForSecret.__teachDontTellEphemeralSecret = crypto
+      .randomBytes(32)
+      .toString('hex');
+    logServerEvent('warn', 'ephemeral_session_secret_generated', {
+      reason: 'SESSION_SECRET not configured; generated process CSPRNG key.',
+    });
+  }
+  return globalForSecret.__teachDontTellEphemeralSecret;
 }
 
 function computeHmacSignature(payloadBase64Url: string, secret: string): string {
@@ -153,9 +177,15 @@ export function signState(state: RunState): string {
  * Verifies an HMAC-SHA256 signed session token and returns the authoritative RunState.
  * Throws SessionTokenError if missing, malformed, tampered, or invalid.
  */
+const MAX_TOKEN_LENGTH = 65_536;
+
 export function verifyState(token: string): RunState {
   if (typeof token !== 'string' || token.trim().length === 0) {
     throw new SessionTokenError('Session token is required.');
+  }
+
+  if (token.length > MAX_TOKEN_LENGTH) {
+    throw new SessionTokenError('Session token exceeds maximum allowed size.');
   }
 
   const parts = token.split('.');

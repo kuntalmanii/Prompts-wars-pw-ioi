@@ -4,6 +4,7 @@ import { POST as startPOST } from '@/app/api/session/start/route';
 import { POST as respondPOST } from '@/app/api/tutor/respond/route';
 import {
   checkSlidingWindowRateLimit,
+  extractClientIp,
   getRateLimiterSizeForTests,
   resetRateLimiterForTests,
 } from '@/server/rateLimit';
@@ -12,6 +13,7 @@ import {
   extractJsonText,
   getCandidateModels,
 } from '@/server/geminiTutor';
+import { validatePracticeProblem } from '@/server/referenceSolution';
 import { createInitialRunState } from '@/server/stateMachine';
 
 describe('Next.js API Route Handlers & Production Hardening', () => {
@@ -265,5 +267,35 @@ describe('Next.js API Route Handlers & Production Hardening', () => {
     // Trigger periodic sweep after 60s window expires
     checkSlidingWindowRateLimit('198.51.100.1', { nowMs: 120_000 });
     expect(getRateLimiterSizeForTests()).toBe(1);
+  });
+
+  it('rejects oversized request bodies (413), unsafe integers, and forged IP headers', async () => {
+    const startTooLarge = await startPOST(
+      new Request('http://localhost/api/session/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: ' '.repeat(9_000),
+      }),
+    );
+    expect(startTooLarge.status).toBe(413);
+
+    const respondTooLarge = await respondPOST(
+      new Request('http://localhost/api/tutor/respond', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: ' '.repeat(75_000),
+      }),
+    );
+    expect(respondTooLarge.status).toBe(413);
+
+    expect(
+      validatePracticeProblem([1, Number.MAX_SAFE_INTEGER + 1], 1).valid,
+    ).toBe(false);
+    expect(validatePracticeProblem([1, 5], 1e20).valid).toBe(false);
+
+    const reqWithForgedIp = new Request('http://localhost/api/tutor/respond', {
+      headers: { 'x-forwarded-for': 'not-an-ip-injection!<script>' },
+    });
+    expect(extractClientIp(reqWithForgedIp)).toBe('local-client');
   });
 });

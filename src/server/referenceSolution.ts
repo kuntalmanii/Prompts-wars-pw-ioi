@@ -32,10 +32,14 @@ export function validatePracticeProblem(
   const parsedArray: number[] = [];
   for (let i = 0; i < array.length; i++) {
     const val = array[i];
-    if (typeof val !== 'number' || !Number.isFinite(val) || !Number.isInteger(val)) {
+    if (
+      typeof val !== 'number' ||
+      !Number.isFinite(val) ||
+      !Number.isSafeInteger(val)
+    ) {
       return {
         valid: false,
-        error: `Array element at index ${i} must be a finite integer.`,
+        error: `Array element at index ${i} must be a safe integer.`,
       };
     }
     if (i > 0) {
@@ -58,9 +62,9 @@ export function validatePracticeProblem(
   if (
     typeof target !== 'number' ||
     !Number.isFinite(target) ||
-    !Number.isInteger(target)
+    !Number.isSafeInteger(target)
   ) {
-    return { valid: false, error: 'Target must be a finite integer.' };
+    return { valid: false, error: 'Target must be a safe integer.' };
   }
 
   return {

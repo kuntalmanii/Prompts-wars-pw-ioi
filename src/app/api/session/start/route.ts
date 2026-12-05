@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { logServerEvent } from '@/server/logger';
+import {
+  checkSlidingWindowRateLimit,
+  extractClientIp,
+} from '@/server/rateLimit';
 import { validatePracticeProblem } from '@/server/referenceSolution';
 import { signState } from '@/server/sessionToken';
 import {
@@ -89,11 +93,43 @@ function resolveActiveProblem(input?: {
   };
 }
 
+const MAX_START_BODY_CHARS = 8_192;
+
 export async function POST(request: Request): Promise<NextResponse> {
   try {
+    const clientIp = extractClientIp(request);
+    const rate = checkSlidingWindowRateLimit(`start:${clientIp}`, {
+      maxRequests: 60,
+    });
+    if (!rate.allowed) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Too many session start requests. Please wait briefly.',
+        code: 'RATE_LIMITED',
+      };
+      return NextResponse.json(errorBody, {
+        status: 429,
+        headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+      });
+    }
+
     let rawBody: unknown = undefined;
     const contentLength = request.headers.get('content-length');
+    if (contentLength && Number(contentLength) > MAX_START_BODY_CHARS) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Request payload exceeds maximum allowed size.',
+        code: 'INVALID_REQUEST',
+      };
+      return NextResponse.json(errorBody, { status: 413 });
+    }
+
     const rawText = await request.text();
+    if (rawText.length > MAX_START_BODY_CHARS) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Request payload exceeds maximum allowed size.',
+        code: 'INVALID_REQUEST',
+      };
+      return NextResponse.json(errorBody, { status: 413 });
+    }
 
     if (rawText.trim().length > 0 || (contentLength && Number(contentLength) > 0)) {
       try {

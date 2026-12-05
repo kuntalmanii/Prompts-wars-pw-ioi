@@ -135,18 +135,10 @@ export function UnderstandingSummaryCard({
     if (!markdown) return;
 
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(markdown);
-      } else {
-        const helper = document.createElement('textarea');
-        helper.value = markdown;
-        helper.style.position = 'fixed';
-        helper.style.opacity = '0';
-        document.body.appendChild(helper);
-        helper.select();
-        document.execCommand('copy');
-        document.body.removeChild(helper);
+      if (!navigator.clipboard?.writeText) {
+        return;
       }
+      await navigator.clipboard.writeText(markdown);
       setCopied(true);
       onSummaryCopied?.();
       if (copiedTimerRef.current !== null) {

@@ -23,14 +23,16 @@ function pruneExpiredEntries(windowStart: number): void {
   }
 }
 
+const VALID_IP_REGEX = /^[a-fA-F0-9:.]{2,64}$/;
+
 export function extractClientIp(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();
-    if (first) return first.slice(0, 64);
+    if (first && VALID_IP_REGEX.test(first)) return first;
   }
   const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+  if (realIp && VALID_IP_REGEX.test(realIp)) return realIp;
   return 'local-client';
 }
 

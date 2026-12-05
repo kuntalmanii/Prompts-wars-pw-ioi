@@ -119,28 +119,39 @@ export function getCandidateModels(): string[] {
 }
 
 /**
- * Safely extracts raw JSON from Gemini output even if wrapped in markdown
- * code fences (```json ... ```) or leading/trailing commentary.
+ * Safely extracts raw JSON from Gemini output in O(n) time without backtracking
+ * regexes, handling optional markdown code fences or surrounding commentary.
  */
 export function extractJsonText(rawText: string): string {
-  const trimmed = rawText.trim();
-  const fencedMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  if (fencedMatch && fencedMatch[1]) {
-    return fencedMatch[1].trim();
+  let text = rawText.trim();
+
+  if (text.startsWith('```')) {
+    const firstNewline = text.indexOf('\n');
+    const lastFence = text.lastIndexOf('```');
+    if (firstNewline !== -1 && lastFence > firstNewline) {
+      text = text.slice(firstNewline + 1, lastFence).trim();
+    }
+  } else {
+    const openFence = text.indexOf('```');
+    if (openFence !== -1) {
+      const firstNewlineAfterFence = text.indexOf('\n', openFence + 3);
+      const closeFence = text.lastIndexOf('```');
+      if (
+        firstNewlineAfterFence !== -1 &&
+        closeFence > firstNewlineAfterFence
+      ) {
+        text = text.slice(firstNewlineAfterFence + 1, closeFence).trim();
+      }
+    }
   }
 
-  const innerFenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (innerFenceMatch && innerFenceMatch[1]) {
-    return innerFenceMatch[1].trim();
-  }
-
-  const firstBrace = trimmed.indexOf('{');
-  const lastBrace = trimmed.lastIndexOf('}');
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace > firstBrace) {
-    return trimmed.slice(firstBrace, lastBrace + 1).trim();
+    return text.slice(firstBrace, lastBrace + 1).trim();
   }
 
-  return trimmed;
+  return text;
 }
 
 /**

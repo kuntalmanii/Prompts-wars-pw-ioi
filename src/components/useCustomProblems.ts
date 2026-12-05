@@ -30,9 +30,16 @@ function getCustomProblemsSnapshot(): PracticeProblem[] {
       (item): item is PracticeProblem =>
         Boolean(item) &&
         typeof item.id === 'string' &&
+        item.id.length > 0 &&
+        item.id.length <= 64 &&
         typeof item.title === 'string' &&
+        item.title.length > 0 &&
+        item.title.length <= 80 &&
         Array.isArray(item.array) &&
-        typeof item.target === 'number',
+        item.array.length >= 1 &&
+        item.array.length <= 15 &&
+        item.array.every((n: unknown) => Number.isSafeInteger(n)) &&
+        Number.isSafeInteger(item.target),
     );
     cachedRawJson = raw;
     cachedParsedProblems = valid;

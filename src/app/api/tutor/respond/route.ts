@@ -9,9 +9,14 @@ import { SessionTokenError, signState, verifyState } from '@/server/sessionToken
 import { processLearnerTurn, RunCompletedError } from '@/server/stateMachine';
 import type { ApiErrorResponse, TutorRespondResponse } from '@/shared/types';
 
+const MAX_RESPOND_BODY_CHARS = 70_000;
+
 const TutorRespondBodySchema = z
   .object({
-    token: z.string().min(1, 'Session token is required.'),
+    token: z
+      .string()
+      .min(1, 'Session token is required.')
+      .max(65_536, 'Session token exceeds maximum length.'),
     message: z
       .string()
       .max(2000, 'Message exceeds the 2000-character limit.')
@@ -37,9 +42,27 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
     }
 
+    const contentLength = request.headers.get('content-length');
+    if (contentLength && Number(contentLength) > MAX_RESPOND_BODY_CHARS) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Request payload exceeds maximum allowed size.',
+        code: 'INVALID_REQUEST',
+      };
+      return NextResponse.json(errorBody, { status: 413 });
+    }
+
+    const rawText = await request.text();
+    if (rawText.length > MAX_RESPOND_BODY_CHARS) {
+      const errorBody: ApiErrorResponse = {
+        error: 'Request payload exceeds maximum allowed size.',
+        code: 'INVALID_REQUEST',
+      };
+      return NextResponse.json(errorBody, { status: 413 });
+    }
+
     let rawBody: unknown;
     try {
-      rawBody = await request.json();
+      rawBody = JSON.parse(rawText);
     } catch {
       const errorBody: ApiErrorResponse = {
         error: 'Malformed JSON in request body.',
