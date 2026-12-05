@@ -116,16 +116,15 @@ function getGeminiModelName(): string {
   return configured && configured.length > 0 ? configured : DEFAULT_GEMINI_MODEL;
 }
 
-function getGeminiFallbackModelName(): string {
-  const configured = process.env.GEMINI_FALLBACK_MODEL?.trim();
-  return configured && configured.length > 0
-    ? configured
-    : DEFAULT_GEMINI_FALLBACK_MODEL;
-}
-
 export function getCandidateModels(): string[] {
   const primary = getGeminiModelName();
-  const fallback = getGeminiFallbackModelName();
+  const explicitFallback = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  const fallback =
+    explicitFallback && explicitFallback.length > 0
+      ? explicitFallback
+      : primary === DEFAULT_GEMINI_FALLBACK_MODEL
+        ? DEFAULT_GEMINI_MODEL
+        : DEFAULT_GEMINI_FALLBACK_MODEL;
   return primary === fallback ? [primary] : [primary, fallback];
 }
 
@@ -259,10 +258,18 @@ export async function evaluateWithGeminiDetailed(
       };
     } catch (err) {
       lastError = err;
+      const statusCode =
+        typeof err === 'object' &&
+        err !== null &&
+        'status' in err &&
+        typeof (err as { status: unknown }).status === 'number'
+          ? (err as { status: number }).status
+          : undefined;
       logServerEvent('warn', 'gemini_cascade_attempt_failed', {
         model,
         timedOut: attemptController.signal.aborted,
         errorName: err instanceof Error ? err.name : 'UnknownError',
+        ...(statusCode !== undefined ? { statusCode } : {}),
       });
     } finally {
       clearTimeout(timeoutId);

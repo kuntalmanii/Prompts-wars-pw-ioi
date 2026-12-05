@@ -39,6 +39,7 @@ interface TutorWorkspaceProps {
   focusInputTrigger: number;
   errorMessage: string | null;
   sessionInvalidated?: boolean;
+  aiConfigured?: boolean | null;
   onDismissError: () => void;
   onSubmitAttempt: (message: string) => Promise<boolean>;
   onShowSolution: () => Promise<void>;
@@ -193,6 +194,7 @@ export function TutorWorkspace({
   focusInputTrigger,
   errorMessage,
   sessionInvalidated = false,
+  aiConfigured = null,
   onDismissError,
   onSubmitAttempt,
   onShowSolution,
@@ -233,8 +235,10 @@ export function TutorWorkspace({
               aria-hidden="true"
             />
             <span>
-              <strong className="font-semibold">Fallback Mode Active</strong> — Gemini
-              API temporarily unavailable; using rule-based evaluation.
+              <strong className="font-semibold">Fallback Mode Active</strong> —{' '}
+              {aiConfigured === false
+                ? 'Server AI API key is not configured on this deployment; using rule-based evaluation.'
+                : 'Gemini API temporarily unavailable; using rule-based evaluation.'}
             </span>
           </motion.div>
         )}

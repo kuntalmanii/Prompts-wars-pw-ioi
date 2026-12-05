@@ -268,6 +268,12 @@ describe('Next.js API Route Handlers & Production Hardening', () => {
     process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
     process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
     expect(getCandidateModels()).toEqual(['gemini-3.5-flash-lite']);
+
+    delete process.env.GEMINI_FALLBACK_MODEL;
+    expect(getCandidateModels()).toEqual([
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash',
+    ]);
   });
 
   it('extracts JSON from markdown fences and cascades to fallback model on primary timeout/error', async () => {

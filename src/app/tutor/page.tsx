@@ -37,6 +37,7 @@ import {
 import type {
   ApiErrorResponse,
   EngineTelemetry,
+  HealthResponse,
   PracticeProblem,
   RunState,
   StartSessionResponse,
@@ -62,6 +63,7 @@ export default function TutorPage() {
   const [focusInputTrigger, setFocusInputTrigger] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sessionInvalidated, setSessionInvalidated] = useState<boolean>(false);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const activeStartRequestRef = useRef<number>(0);
@@ -236,6 +238,20 @@ export default function TutorPage() {
       }
     }
 
+    async function checkHealth() {
+      try {
+        const healthRes = await fetch('/api/health', { signal: controller.signal });
+        if (!healthRes.ok) return;
+        const health = (await healthRes.json()) as HealthResponse;
+        if (!cancelled) {
+          setAiConfigured(health.aiConfigured);
+        }
+      } catch {
+        // Non-blocking diagnostic check
+      }
+    }
+
+    void checkHealth();
     void initSession();
 
     return () => {
@@ -427,6 +443,7 @@ export default function TutorPage() {
                 focusInputTrigger={focusInputTrigger}
                 errorMessage={errorMessage}
                 sessionInvalidated={sessionInvalidated}
+                aiConfigured={aiConfigured}
                 onDismissError={() => setErrorMessage(null)}
                 onSubmitAttempt={handleSubmitAttempt}
                 onShowSolution={handleShowSolution}
