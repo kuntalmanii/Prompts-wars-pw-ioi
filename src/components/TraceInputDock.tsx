@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Check, Eye, Mic, MicOff, RotateCcw, Send } from 'lucide-react';
 import type { PracticeProblem, TutorLanguage } from '@/shared/types';
+import { SampleInputsPopover } from './SampleInputsPopover';
 import { TraceBuilderForm, type BuilderRow } from './TraceBuilderForm';
 import { useSpeechDictation } from './useSpeechDictation';
 
@@ -117,6 +118,7 @@ export function TraceInputDock({
   const [isNotFound, setIsNotFound] = useState(false);
   const [inspectedCount, setInspectedCount] = useState('');
 
+  const focusTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const textareaId = useId();
   const hintTextId = useId();
@@ -149,6 +151,14 @@ export function TraceInputDock({
       textareaRef.current?.focus();
     }
   }, [focusInputTrigger, isCompleted, isBusy]);
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+      }
+    };
+  }, []);
 
   function resetBuilderFields() {
     setInitialLow('');
@@ -198,6 +208,17 @@ export function TraceInputDock({
       event.preventDefault();
       void submitCurrentInput();
     }
+  }
+
+  function handleSelectSampleInput(text: string) {
+    setMode('freeform');
+    setInputValue(text);
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+    }
+    focusTimerRef.current = window.setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 0);
   }
 
   return (
@@ -425,15 +446,22 @@ export function TraceInputDock({
           </>
         ) : (
           <>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => void onShowSolution()}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Show Solution</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void onShowSolution()}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Show Solution</span>
+              </button>
+
+              <SampleInputsPopover
+                disabled={isBusy}
+                onSelectSample={handleSelectSampleInput}
+              />
+            </div>
 
             <button
               type="submit"
