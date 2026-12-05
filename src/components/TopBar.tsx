@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useCallback, useId, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, HelpCircle, RotateCcw, Sparkles, X } from 'lucide-react';
 import type { RunState, TutorLanguage } from '@/shared/types';
+import { useDismissOnEscapeAndOutsideClick } from './useDismissOnEscapeAndOutsideClick';
 
 interface TopBarProps {
   state: RunState | null;
@@ -49,36 +50,15 @@ export function TopBar({
   const clarificationUsed = state?.clarificationUsed ?? false;
   const isCompleted = state?.status === 'completed';
 
-  useEffect(() => {
-    if (!howItWorksOpen) return;
+  const handleCloseHowItWorks = useCallback(() => setHowItWorksOpen(false), []);
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setHowItWorksOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (
-        popoverRef.current?.contains(target) ||
-        triggerRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setHowItWorksOpen(false);
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('pointerdown', handlePointerDown);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('pointerdown', handlePointerDown);
-    };
-  }, [howItWorksOpen]);
+  useDismissOnEscapeAndOutsideClick({
+    open: howItWorksOpen,
+    onDismiss: handleCloseHowItWorks,
+    primaryRef: popoverRef,
+    secondaryRef: triggerRef,
+    restoreFocusRef: triggerRef,
+  });
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-[#FFFFFF]/95 backdrop-blur-sm lg:h-16">

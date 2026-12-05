@@ -7,17 +7,12 @@ import type {
   ReferenceSolution,
   ReferenceTraceIteration,
 } from '@/shared/types';
+import { getArrayGridClasses } from './arrayGridClasses';
 
 interface VisualBinarySearchTracerProps {
   array: readonly number[];
   referenceSolution: ReferenceSolution;
   solutionRevealed: boolean;
-}
-
-function getTracerGridClasses(length: number): string {
-  if (length <= 5) return 'grid-cols-5';
-  if (length <= 9) return 'grid-cols-5 sm:grid-cols-9';
-  return 'grid-cols-5 sm:grid-cols-8';
 }
 
 function formatDecisionLabel(
@@ -186,7 +181,7 @@ export function VisualBinarySearchTracer({
         <div
           role="group"
           aria-label={`Binary search state at iteration ${currentStep.iteration}`}
-          className={`mt-4 grid gap-1.5 ${getTracerGridClasses(array.length)}`}
+          className={`mt-4 grid gap-1.5 ${getArrayGridClasses(array.length)}`}
         >
           {array.map((value, idx) => {
             const isInWindow = idx >= currentStep.low && idx <= currentStep.high;

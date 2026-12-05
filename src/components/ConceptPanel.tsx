@@ -15,6 +15,7 @@ import type {
   PracticeProblem,
   RunSummary,
 } from '@/shared/types';
+import { getArrayGridClasses } from './arrayGridClasses';
 import { renderInlineCode } from './InlineFormattedText';
 
 type ScratchpadPin = 'L' | 'M' | 'H';
@@ -48,12 +49,6 @@ function getPinBadgeClasses(pin: ScratchpadPin): string {
     case 'H':
       return 'border-[#CBD5E1] bg-[#F1F5F9] text-[#0F172A]';
   }
-}
-
-function getArrayGridClasses(length: number): string {
-  if (length <= 5) return 'grid-cols-5';
-  if (length <= 9) return 'grid-cols-5 sm:grid-cols-9';
-  return 'grid-cols-5 sm:grid-cols-8';
 }
 
 export function ConceptPanel({

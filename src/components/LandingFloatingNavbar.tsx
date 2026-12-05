@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Menu, Sparkles, X } from 'lucide-react';
+import { useDismissOnEscapeAndOutsideClick } from './useDismissOnEscapeAndOutsideClick';
 
 type SectionId = 'overview' | 'how-it-works' | 'architecture';
 
@@ -54,30 +55,14 @@ export function LandingFloatingNavbar() {
     return () => observer.disconnect();
   }, []);
 
-  // Close mobile menu on Escape or outside click
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setMobileMenuOpen(false);
-        mobileToggleRef.current?.focus();
-      }
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target as Node | null;
-      if (!target || wrapperRef.current?.contains(target)) return;
-      setMobileMenuOpen(false);
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('pointerdown', handlePointerDown);
-    };
-  }, [mobileMenuOpen]);
+  useDismissOnEscapeAndOutsideClick({
+    open: mobileMenuOpen,
+    onDismiss: closeMobileMenu,
+    primaryRef: wrapperRef,
+    restoreFocusRef: mobileToggleRef,
+  });
 
   return (
     <header className="pointer-events-none sticky top-3 z-30 mx-auto w-full max-w-6xl px-4 pt-3 sm:top-4 sm:px-6 sm:pt-4 lg:px-8">

@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
@@ -14,6 +13,10 @@ import dynamic from 'next/dynamic';
 import { ConceptPanel } from '@/components/ConceptPanel';
 import { TopBar } from '@/components/TopBar';
 import { TutorWorkspace } from '@/components/TutorWorkspace';
+import {
+  saveCustomProblemsToStorage,
+  useCustomProblems,
+} from '@/components/useCustomProblems';
 
 const AddProblemModal = dynamic(
   () =>
@@ -41,81 +44,8 @@ import type {
   TutorRespondResponse,
 } from '@/shared/types';
 
-const CUSTOM_PROBLEMS_STORAGE_KEY = 'custom_bs_problems_v1';
-const CUSTOM_PROBLEMS_EVENT = 'custom-bs-problems-change';
-const EMPTY_PROBLEMS: PracticeProblem[] = [];
-
-let cachedRawJson: string | null = null;
-let cachedParsedProblems: PracticeProblem[] = EMPTY_PROBLEMS;
-
-function getCustomProblemsSnapshot(): PracticeProblem[] {
-  if (typeof window === 'undefined') return EMPTY_PROBLEMS;
-  try {
-    const raw = window.localStorage.getItem(CUSTOM_PROBLEMS_STORAGE_KEY);
-    if (!raw) {
-      cachedRawJson = null;
-      cachedParsedProblems = EMPTY_PROBLEMS;
-      return EMPTY_PROBLEMS;
-    }
-    if (raw === cachedRawJson) {
-      return cachedParsedProblems;
-    }
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) {
-      cachedRawJson = raw;
-      cachedParsedProblems = EMPTY_PROBLEMS;
-      return EMPTY_PROBLEMS;
-    }
-    const valid = parsed.filter(
-      (item): item is PracticeProblem =>
-        Boolean(item) &&
-        typeof item.id === 'string' &&
-        typeof item.title === 'string' &&
-        Array.isArray(item.array) &&
-        typeof item.target === 'number',
-    );
-    cachedRawJson = raw;
-    cachedParsedProblems = valid;
-    return valid;
-  } catch {
-    return EMPTY_PROBLEMS;
-  }
-}
-
-function getServerProblemsSnapshot(): PracticeProblem[] {
-  return EMPTY_PROBLEMS;
-}
-
-function subscribeCustomProblems(callback: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const handler = () => callback();
-  window.addEventListener('storage', handler);
-  window.addEventListener(CUSTOM_PROBLEMS_EVENT, handler);
-  return () => {
-    window.removeEventListener('storage', handler);
-    window.removeEventListener(CUSTOM_PROBLEMS_EVENT, handler);
-  };
-}
-
-function saveCustomProblemsToStorage(problems: PracticeProblem[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(
-      CUSTOM_PROBLEMS_STORAGE_KEY,
-      JSON.stringify(problems),
-    );
-    window.dispatchEvent(new Event(CUSTOM_PROBLEMS_EVENT));
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
-}
-
 export default function TutorPage() {
-  const customProblems = useSyncExternalStore(
-    subscribeCustomProblems,
-    getCustomProblemsSnapshot,
-    getServerProblemsSnapshot,
-  );
+  const customProblems = useCustomProblems();
 
   const [selectedProblem, setSelectedProblem] =
     useState<PracticeProblem>(OFFICIAL_PROBLEM);

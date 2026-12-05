@@ -25,6 +25,87 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
+function drawGridVertex(
+  ctx: CanvasRenderingContext2D,
+  params: {
+    x: number;
+    y: number;
+    isMajor: boolean;
+    rgba: string;
+    arm: number;
+    radius: number;
+  },
+): void {
+  if (params.isMajor) {
+    ctx.strokeStyle = params.rgba;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(params.x - params.arm, params.y);
+    ctx.lineTo(params.x + params.arm, params.y);
+    ctx.moveTo(params.x, params.y - params.arm);
+    ctx.lineTo(params.x, params.y + params.arm);
+    ctx.stroke();
+    return;
+  }
+
+  ctx.fillStyle = params.rgba;
+  ctx.beginPath();
+  ctx.arc(params.x, params.y, params.radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function computeCursorInfluence(
+  baseX: number,
+  baseY: number,
+  smoothedX: number,
+  smoothedY: number,
+  pointerPresence: number,
+): { influence: number; nudgeX: number; nudgeY: number } {
+  if (pointerPresence <= 0.01) {
+    return { influence: 0, nudgeX: 0, nudgeY: 0 };
+  }
+  const dx = baseX - smoothedX;
+  const dy = baseY - smoothedY;
+  const distSq = dx * dx + dy * dy;
+  if (distSq >= PROXIMITY_RADIUS * PROXIMITY_RADIUS) {
+    return { influence: 0, nudgeX: 0, nudgeY: 0 };
+  }
+
+  const dist = Math.sqrt(distSq);
+  const influence = smoothstep(1 - dist / PROXIMITY_RADIUS) * pointerPresence;
+  if (dist <= 0.5) {
+    return { influence, nudgeX: 0, nudgeY: 0 };
+  }
+
+  const push = influence * 2.6;
+  return {
+    influence,
+    nudgeX: (dx / dist) * push,
+    nudgeY: (dy / dist) * push,
+  };
+}
+
+function computeRippleInfluence(
+  baseX: number,
+  baseY: number,
+  nowMs: number,
+  ripples: readonly RippleWave[],
+): number {
+  let maxInfluence = 0;
+  for (const ripple of ripples) {
+    const progress = clamp((nowMs - ripple.startTime) / RIPPLE_DURATION_MS, 0, 1);
+    const waveRadius = progress * RIPPLE_MAX_RADIUS;
+    const distToRing = Math.abs(
+      Math.hypot(baseX - ripple.x, baseY - ripple.y) - waveRadius,
+    );
+    if (distToRing < RIPPLE_BAND_WIDTH) {
+      const ringShape = smoothstep(1 - distToRing / RIPPLE_BAND_WIDTH);
+      maxInfluence = Math.max(maxInfluence, ringShape * (1 - progress));
+    }
+  }
+  return maxInfluence;
+}
+
 /**
  * Full-page architectural Binary Search coordinate dot-matrix canvas background.
  * Uses a viewport-locked fixed high-DPI canvas with scroll-synced dot coordinates
@@ -92,24 +173,14 @@ export function InteractiveBinaryGrid() {
       for (let r = 0; r < rows; r++) {
         const y = r * GRID_STEP;
         for (let c = 0; c < cols; c++) {
-          const x = c * GRID_STEP;
-          const isMajor = c % 4 === 0 && r % 4 === 0;
-
-          if (isMajor) {
-            ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(x - 3, y);
-            ctx.lineTo(x + 3, y);
-            ctx.moveTo(x, y - 3);
-            ctx.lineTo(x, y + 3);
-            ctx.stroke();
-          } else {
-            ctx.fillStyle = 'rgba(203, 213, 225, 0.45)';
-            ctx.beginPath();
-            ctx.arc(x, y, 1.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          drawGridVertex(ctx, {
+            x: c * GRID_STEP,
+            y,
+            isMajor: c % 4 === 0 && r % 4 === 0,
+            rgba: 'rgba(203, 213, 225, 0.45)',
+            arm: 3,
+            radius: 1.2,
+          });
         }
       }
     }
@@ -126,19 +197,17 @@ export function InteractiveBinaryGrid() {
       const targetPresence = pointerActive && !isIdleTimeout ? 1 : 0;
       pointerPresence += (targetPresence - pointerPresence) * 0.08;
 
-      // Ambient gentle drift (visible on touch/mobile or idle desktop)
       const ambX =
         width * 0.52 + Math.sin(nowMs * 0.00038) * Math.min(200, width * 0.24);
       const ambY =
         height * 0.46 + Math.cos(nowMs * 0.00029) * Math.min(110, height * 0.22);
       const ambientWeight = 1 - pointerPresence * 0.7;
 
-      // Filter active ripples
       activeRipples = activeRipples.filter(
         (ripple) => nowMs - ripple.startTime <= RIPPLE_DURATION_MS,
       );
 
-      // Sync dot rows with document scroll so the pattern scrolls naturally across the full page length
+      // Sync dot rows with scroll so the pattern tracks naturally down the Landing Page
       const scrollY = window.scrollY || 0;
       const startRowIndex = Math.floor(scrollY / GRID_STEP);
       const offsetY = -(scrollY % GRID_STEP);
@@ -154,103 +223,55 @@ export function InteractiveBinaryGrid() {
           const baseX = c * GRID_STEP;
           const isMajor = c % 4 === 0 && ((docRow % 4) + 4) % 4 === 0;
 
-          // Pointer proximity field
-          let cursorInfluence = 0;
-          let nudgeX = 0;
-          let nudgeY = 0;
+          const cursor = computeCursorInfluence(
+            baseX,
+            baseY,
+            smoothedX,
+            smoothedY,
+            pointerPresence,
+          );
 
-          if (pointerPresence > 0.01) {
-            const dx = baseX - smoothedX;
-            const dy = baseY - smoothedY;
-            const distSq = dx * dx + dy * dy;
-            if (distSq < PROXIMITY_RADIUS * PROXIMITY_RADIUS) {
-              const dist = Math.sqrt(distSq);
-              const t = smoothstep(1 - dist / PROXIMITY_RADIUS);
-              cursorInfluence = t * pointerPresence;
-              if (dist > 0.5) {
-                const push = cursorInfluence * 2.6;
-                nudgeX = (dx / dist) * push;
-                nudgeY = (dy / dist) * push;
-              }
-            }
-          }
-
-          // Ambient gentle highlight
           let ambientInfluence = 0;
           if (ambientWeight > 0.05) {
-            const adx = baseX - ambX;
-            const ady = baseY - ambY;
-            const adistSq = adx * adx + ady * ady;
-            if (adistSq < AMBIENT_RADIUS * AMBIENT_RADIUS) {
-              const adist = Math.sqrt(adistSq);
+            const adist = Math.hypot(baseX - ambX, baseY - ambY);
+            if (adist < AMBIENT_RADIUS) {
               ambientInfluence =
                 smoothstep(1 - adist / AMBIENT_RADIUS) * ambientWeight * 0.42;
             }
           }
 
-          // Click search-wave ripple tint
-          let rippleInfluence = 0;
-          if (activeRipples.length > 0) {
-            for (const ripple of activeRipples) {
-              const elapsed = nowMs - ripple.startTime;
-              const progress = clamp(elapsed / RIPPLE_DURATION_MS, 0, 1);
-              const waveRadius = progress * RIPPLE_MAX_RADIUS;
-              const rdx = baseX - ripple.x;
-              const rdy = baseY - ripple.y;
-              const distToRing = Math.abs(
-                Math.sqrt(rdx * rdx + rdy * rdy) - waveRadius,
-              );
-              if (distToRing < RIPPLE_BAND_WIDTH) {
-                const ringShape = smoothstep(1 - distToRing / RIPPLE_BAND_WIDTH);
-                const fadeOut = 1 - progress;
-                rippleInfluence = Math.max(
-                  rippleInfluence,
-                  ringShape * fadeOut,
-                );
-              }
-            }
-          }
+          const rippleInfluence =
+            activeRipples.length > 0
+              ? computeRippleInfluence(baseX, baseY, nowMs, activeRipples)
+              : 0;
 
           const accent = clamp(
-            Math.max(cursorInfluence, rippleInfluence * 0.95, ambientInfluence),
+            Math.max(cursor.influence, rippleInfluence * 0.95, ambientInfluence),
             0,
             1,
           );
 
-          // Color interpolation: slate (#CBD5E1 -> 203,213,225) to lime-emerald (#489420)
           const red = Math.round(203 + (72 - 203) * accent);
           const green = Math.round(213 + (148 - 213) * accent);
           const blue = Math.round(225 + (32 - 225) * accent);
           const alpha = clamp(
-            0.42 + cursorInfluence * 0.13 + rippleInfluence * 0.12,
+            0.42 + cursor.influence * 0.13 + rippleInfluence * 0.12,
             0.35,
             0.55,
           );
 
-          const drawX = baseX + nudgeX;
-          const drawY = baseY + nudgeY;
-
-          if (isMajor) {
-            const arm = 3.1 + cursorInfluence * 1.1 + rippleInfluence * 0.9;
-            ctx.strokeStyle = `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(drawX - arm, drawY);
-            ctx.lineTo(drawX + arm, drawY);
-            ctx.moveTo(drawX, drawY - arm);
-            ctx.lineTo(drawX, drawY + arm);
-            ctx.stroke();
-          } else {
-            const radius =
+          drawGridVertex(ctx, {
+            x: baseX + cursor.nudgeX,
+            y: baseY + cursor.nudgeY,
+            isMajor,
+            rgba: `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`,
+            arm: 3.1 + cursor.influence * 1.1 + rippleInfluence * 0.9,
+            radius:
               1.2 +
-              cursorInfluence * 1.6 +
+              cursor.influence * 1.6 +
               rippleInfluence * 1.0 +
-              ambientInfluence * 0.45;
-            ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(drawX, drawY, radius, 0, Math.PI * 2);
-            ctx.fill();
-          }
+              ambientInfluence * 0.45,
+          });
         }
       }
     }
